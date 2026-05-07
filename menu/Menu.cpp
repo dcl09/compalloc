@@ -32,7 +32,7 @@ void Menu::boxDiv() const
 {
     std::cout << " ╠";
     for (int i = 0; i < W + 2; ++i)
-        std::cout << "";
+        std::cout << "═";
     std::cout << "╣\n";
 }
 void Menu::boxRow(const std::string &t) const
@@ -104,7 +104,7 @@ void Menu::run()
         std::cout << "\n\033[2J\033[H";
 
         boxTop();
-        boxCenter("Register Allocation Tool  —  DA 2026");
+        boxCenter("Register Allocation Tool");
         boxSep();
 
         if (data.isLoaded())
