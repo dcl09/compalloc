@@ -2,7 +2,7 @@
 #include "./parser/Parser.h"
 
 int main() {
-    AllocationData allocationData;
-    Menu menu(allocationData);
-    menu.run();
+  AllocationData allocationData;
+  Menu menu(allocationData);
+  menu.run();
 }
