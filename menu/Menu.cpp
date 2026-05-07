@@ -1,0 +1,385 @@
+#include "Menu.h"
+#include <iostream>
+#include <iomanip>
+#include <sstream>
+
+Menu::Menu(AllocationData &data) : data(data) {}
+
+//  Box drawing  (same aesthetic as project I)
+
+void Menu::boxTop() const
+{
+    std::cout << " ╔";
+    for (int i = 0; i < W + 2; ++i)
+        std::cout << "═";
+    std::cout << "╗\n";
+}
+void Menu::boxBot() const
+{
+    std::cout << " ╚";
+    for (int i = 0; i < W + 2; ++i)
+        std::cout << "═";
+    std::cout << "╝\n";
+}
+void Menu::boxSep() const
+{
+    std::cout << " ╠";
+    for (int i = 0; i < W + 2; ++i)
+        std::cout << "═";
+    std::cout << "╣\n";
+}
+void Menu::boxDiv() const
+{
+    std::cout << " ╠";
+    for (int i = 0; i < W + 2; ++i)
+        std::cout << "";
+    std::cout << "╣\n";
+}
+void Menu::boxRow(const std::string &t) const
+{
+    int pad = W - static_cast<int>(t.size());
+    if (pad < 0)
+        pad = 0;
+    std::cout << " ║ " << t << std::string(pad, ' ') << " ║\n";
+}
+void Menu::boxCenter(const std::string &t) const
+{
+    int total = W - static_cast<int>(t.size());
+    int l = total / 2, r = total - l;
+    if (l < 0)
+        l = 0;
+    if (r < 0)
+        r = 0;
+    std::cout << " ║ " << std::string(l, ' ') << t
+              << std::string(r, ' ') << " ║\n";
+}
+void Menu::boxBlank() const { boxRow(""); }
+
+//  Helpers
+
+std::string Menu::algDesc(const std::string &alg, int param)
+{
+    if (alg == "basic")
+        return "Basic greedy graph colouring";
+    if (alg == "spilling")
+        return "Graph colouring with web spilling (K=" + std::to_string(param) + ")";
+    if (alg == "splitting")
+        return "Graph colouring with web splitting (K=" + std::to_string(param) + ")";
+    if (alg == "free")
+        return "Custom allocation algorithm";
+    return "Unknown";
+}
+
+int Menu::getChoice()
+{
+    std::cout << "\n >> ";
+    std::string line;
+    if (!std::getline(std::cin, line))
+        return 0;
+    try
+    {
+        return std::stoi(line);
+    }
+    catch (...)
+    {
+        return -1;
+    }
+}
+
+void Menu::pause()
+{
+    std::cout << "\n Press Enter to continue...";
+    std::string d;
+    std::getline(std::cin, d);
+}
+
+//  Main menu display
+
+void Menu::run()
+{
+    int choice = -1;
+    while (choice != 0)
+    {
+        // Clear screen
+        std::cout << "\n\033[2J\033[H";
+
+        boxTop();
+        boxCenter("Register Allocation Tool  —  DA 2026");
+        boxSep();
+
+        if (data.isLoaded())
+        {
+            std::string rf = "Ranges : " + data.rangesFilePath;
+            std::string cf = "Config : " + data.configFilePath;
+            if ((int)rf.size() > W)
+                rf = rf.substr(0, W - 3) + "...";
+            if ((int)cf.size() > W)
+                cf = cf.substr(0, W - 3) + "...";
+            boxRow(rf);
+            boxRow(cf);
+
+            std::ostringstream oss;
+            oss << "Variables: " << data.rawRanges.size()
+                << "  |  Webs: " << data.webs.size()
+                << "  |  Registers: " << data.config.numRegisters;
+            boxRow(oss.str());
+        }
+        else
+        {
+            boxRow("No files loaded");
+        }
+
+        boxDiv();
+        boxBlank();
+        boxRow("[1]  Load input files");
+        boxRow("[2]  View webs");
+        boxRow("[3]  View interference graph");
+        boxRow("[4]  View configuration");
+        boxRow("[5]  Run register allocator");
+        boxRow("[0]  Exit");
+        boxBlank();
+        boxBot();
+
+        choice = getChoice();
+        switch (choice)
+        {
+        case 1:
+            doLoad();
+            break;
+        case 2:
+            doShowWebs();
+            break;
+        case 3:
+            doShowInterference();
+            break;
+        case 4:
+            doShowConfig();
+            break;
+        case 5:
+            doRunAllocator();
+            break;
+        case 0:
+            break;
+        default:
+            std::cerr << "\n  [Error] Invalid option. Enter 0-5.\n";
+            pause();
+            break;
+        }
+    }
+    std::cout << "\n  Goodbye!\n\n";
+}
+
+//  Handler: Load files
+
+void Menu::doLoad()
+{
+    std::cout << "\n Enter path to live ranges file: ";
+    std::string rangesPath;
+    std::getline(std::cin, rangesPath);
+
+    std::cout << " Enter path to config file     : ";
+    std::string configPath;
+    std::getline(std::cin, configPath);
+
+    // Strip surrounding quotes/spaces
+    auto strip = [](std::string s)
+    {
+        size_t a = s.find_first_not_of(" \t\"");
+        size_t b = s.find_last_not_of(" \t\"");
+        return (a == std::string::npos) ? std::string{} : s.substr(a, b - a + 1);
+    };
+    rangesPath = strip(rangesPath);
+    configPath = strip(configPath);
+
+    if (rangesPath.empty() || configPath.empty())
+    {
+        std::cerr << "\n  [Error] Both paths are required.\n";
+        pause();
+        return;
+    }
+
+    try
+    {
+        Parser::parse(rangesPath, configPath, data);
+
+        std::cout << "\n  [OK] Files loaded successfully!\n"
+                  << "       Variables : " << data.rawRanges.size() << "\n"
+                  << "       Webs      : " << data.webs.size() << "\n"
+                  << "       Registers : " << data.config.numRegisters << "\n"
+                  << "       Algorithm : " << algDesc(data.config.algorithm, data.config.algorithmParam) << "\n";
+    }
+    catch (const std::exception &e)
+    {
+        std::cerr << "\n  [Error] " << e.what() << "\n";
+    }
+    pause();
+}
+
+//  Handler: Show webs
+
+void Menu::doShowWebs()
+{
+    if (!data.isLoaded())
+    {
+        std::cerr << "\n  [Error] No files loaded. Use option [1] first.\n";
+        pause();
+        return;
+    }
+
+    std::cout << "\n   Webs (" << data.webs.size() << ") "
+              << std::string(47, '-') << "\n\n";
+
+    std::cout << "  " << std::left
+              << std::setw(8) << "Web"
+              << std::setw(10) << "Variable"
+              << std::setw(8) << "Def"
+              << std::setw(8) << "Use"
+              << "Program points\n";
+    std::cout << "  " << std::string(70, '-') << "\n";
+
+    for (const Web &w : data.webs)
+    {
+        std::ostringstream pts;
+        bool first = true;
+        for (int l : w.lines)
+        {
+            if (!first)
+                pts << ",";
+            pts << l;
+            if (l == w.defLine)
+                pts << "+";
+            if (l == w.useLine)
+                pts << "-";
+            first = false;
+        }
+        std::string ptsStr = pts.str();
+        if ((int)ptsStr.size() > 34)
+            ptsStr = ptsStr.substr(0, 31) + "...";
+
+        std::cout << "  " << std::left
+                  << std::setw(8) << ("web" + std::to_string(w.id))
+                  << std::setw(10) << w.varName
+                  << std::setw(8) << (w.defLine == -1 ? "-" : std::to_string(w.defLine))
+                  << std::setw(8) << (w.useLine == -1 ? "-" : std::to_string(w.useLine))
+                  << ptsStr << "\n";
+    }
+    std::cout << "\n  Total: " << data.webs.size() << " web(s)\n";
+    pause();
+}
+
+//  Handler: Show interference graph (placeholder)
+
+void Menu::doShowInterference()
+{
+    if (!data.isLoaded())
+    {
+        std::cerr << "\n  [Error] No files loaded. Use option [1] first.\n";
+        pause();
+        return;
+    }
+
+    std::cout << "\n   Interference Graph "
+              << std::string(36, '-') << "\n\n";
+
+    // TODO: Build and display the interference graph once InterferenceGraph is implemented.
+    // For now, show which pairs of webs interfere based on the Web::interferesWidth method.
+
+    const auto &webs = data.webs;
+    int edgeCount = 0;
+
+    std::cout << "  Interfering pairs:\n\n";
+    for (int i = 0; i < (int)webs.size(); ++i)
+    {
+        for (int j = i + 1; j < (int)webs.size(); ++j)
+        {
+            if (webs[i].interferesWidth(webs[j]))
+            {
+                std::cout << "    web" << webs[i].id
+                          << " (" << webs[i].varName << ")"
+                          << "   "
+                          << "web" << webs[j].id
+                          << " (" << webs[j].varName << ")\n";
+                ++edgeCount;
+            }
+        }
+    }
+
+    if (edgeCount == 0)
+        std::cout << "  (no interference — all webs can share registers freely)\n";
+
+    std::cout << "\n  Nodes: " << webs.size()
+              << "  |  Edges: " << edgeCount << "\n";
+    pause();
+}
+
+//  Handler: Show configuration
+
+void Menu::doShowConfig()
+{
+    if (!data.isLoaded())
+    {
+        std::cerr << "\n  [Error] No files loaded. Use option [1] first.\n";
+        pause();
+        return;
+    }
+
+    const Config &c = data.config;
+    auto row = [](const std::string &k, const std::string &v)
+    {
+        std::cout << "  " << std::left << std::setw(20) << k << v << "\n";
+    };
+
+    std::cout << "\n   Configuration " << std::string(41, '-') << "\n\n";
+    row("Registers:", std::to_string(c.numRegisters));
+    row("Algorithm:", algDesc(c.algorithm, c.algorithmParam));
+    if (!c.outputFile.empty())
+        row("Output file:", c.outputFile);
+    std::cout << "\n";
+
+    std::cout << "   Raw live ranges per variable " << std::string(27, '-') << "\n\n";
+    for (const auto &[var, ranges] : data.rawRanges)
+    {
+        std::cout << "  " << var << " (" << ranges.size() << " range(s))\n";
+        for (const LiveRange &lr : ranges)
+        {
+            std::cout << "    ";
+            bool first = true;
+            for (int l : lr.lines)
+            {
+                if (!first)
+                    std::cout << ",";
+                std::cout << l;
+                if (l == lr.defLine)
+                    std::cout << "+";
+                if (l == lr.useLine)
+                    std::cout << "-";
+                first = false;
+            }
+            std::cout << "\n";
+        }
+    }
+    pause();
+}
+
+//  Handler: Run allocator (placeholder)
+
+void Menu::doRunAllocator()
+{
+    if (!data.isLoaded())
+    {
+        std::cerr << "\n  [Error] No files loaded. Use option [1] first.\n";
+        pause();
+        return;
+    }
+
+    const Config &c = data.config;
+    std::cout << "\n   Running Register Allocator " << std::string(29, '-') << "\n\n"
+              << "  Algorithm : " << algDesc(c.algorithm, c.algorithmParam) << "\n"
+              << "  Registers : " << c.numRegisters << "\n"
+              << "  Webs      : " << data.webs.size() << "\n\n";
+
+    // TODO: Plug in RegisterAllocator::run(data) once implemented (T2.1+).
+    std::cerr << "  [Info] Allocator not yet implemented. (T2.1)\n";
+
+    pause();
+}
