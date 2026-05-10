@@ -1,4 +1,5 @@
 #include "Menu.h"
+#include "AllocationData.h"
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -7,37 +8,43 @@ Menu::Menu(AllocationData &data) : data(data) {}
 
 //  Box drawing  (same aesthetic as project I)
 
-void Menu::boxTop() const {
+void Menu::boxTop() const
+{
   std::cout << " ╔";
   for (int i = 0; i < W + 2; ++i)
     std::cout << "═";
   std::cout << "╗\n";
 }
-void Menu::boxBot() const {
+void Menu::boxBot() const
+{
   std::cout << " ╚";
   for (int i = 0; i < W + 2; ++i)
     std::cout << "═";
   std::cout << "╝\n";
 }
-void Menu::boxSep() const {
+void Menu::boxSep() const
+{
   std::cout << " ╠";
   for (int i = 0; i < W + 2; ++i)
     std::cout << "═";
   std::cout << "╣\n";
 }
-void Menu::boxDiv() const {
+void Menu::boxDiv() const
+{
   std::cout << " ╠";
   for (int i = 0; i < W + 2; ++i)
     std::cout << "═";
   std::cout << "╣\n";
 }
-void Menu::boxRow(const std::string &t) const {
+void Menu::boxRow(const std::string &t) const
+{
   int pad = W - static_cast<int>(t.size());
   if (pad < 0)
     pad = 0;
   std::cout << " ║ " << t << std::string(pad, ' ') << " ║\n";
 }
-void Menu::boxCenter(const std::string &t) const {
+void Menu::boxCenter(const std::string &t) const
+{
   int total = W - static_cast<int>(t.size());
   int l = total / 2, r = total - l;
   if (l < 0)
@@ -51,7 +58,8 @@ void Menu::boxBlank() const { boxRow(""); }
 
 //  Helpers
 
-std::string Menu::algDesc(const std::string &alg, int param) {
+std::string Menu::algDesc(const std::string &alg, int param)
+{
   if (alg == "basic")
     return "Basic greedy graph colouring";
   if (alg == "spilling")
@@ -65,19 +73,24 @@ std::string Menu::algDesc(const std::string &alg, int param) {
   return "Unknown";
 }
 
-int Menu::getChoice() {
+int Menu::getChoice()
+{
   std::cout << "\n >> ";
   std::string line;
   if (!std::getline(std::cin, line))
     return 0;
-  try {
+  try
+  {
     return std::stoi(line);
-  } catch (...) {
+  }
+  catch (...)
+  {
     return -1;
   }
 }
 
-void Menu::pause() {
+void Menu::pause()
+{
   std::cout << "\n Press Enter to continue...";
   std::string d;
   std::getline(std::cin, d);
@@ -85,9 +98,11 @@ void Menu::pause() {
 
 //  Main menu display
 
-void Menu::run() {
+void Menu::run()
+{
   int choice = -1;
-  while (choice != 0) {
+  while (choice != 0)
+  {
     // Clear screen
     std::cout << "\n\033[2J\033[H";
 
@@ -95,7 +110,8 @@ void Menu::run() {
     boxCenter("Register Allocation Tool");
     boxSep();
 
-    if (data.isLoaded()) {
+    if (data.isLoaded())
+    {
       std::string rf = "Ranges : " + data.rangesFilePath;
       std::string cf = "Config : " + data.configFilePath;
       if ((int)rf.size() > W)
@@ -110,7 +126,9 @@ void Menu::run() {
           << "  |  Webs: " << data.webs.size()
           << "  |  Registers: " << data.config.numRegisters;
       boxRow(oss.str());
-    } else {
+    }
+    else
+    {
       boxRow("No files loaded");
     }
 
@@ -126,7 +144,8 @@ void Menu::run() {
     boxBot();
 
     choice = getChoice();
-    switch (choice) {
+    switch (choice)
+    {
     case 1:
       doLoad();
       break;
@@ -155,7 +174,8 @@ void Menu::run() {
 
 //  Handler: Load files
 
-void Menu::doLoad() {
+void Menu::doLoad()
+{
   std::cout << "\n Enter path to live ranges file: ";
   std::string rangesPath;
   std::getline(std::cin, rangesPath);
@@ -165,7 +185,8 @@ void Menu::doLoad() {
   std::getline(std::cin, configPath);
 
   // Strip surrounding quotes/spaces
-  auto strip = [](std::string s) {
+  auto strip = [](std::string s)
+  {
     size_t a = s.find_first_not_of(" \t\"");
     size_t b = s.find_last_not_of(" \t\"");
     return (a == std::string::npos) ? std::string{} : s.substr(a, b - a + 1);
@@ -173,13 +194,15 @@ void Menu::doLoad() {
   rangesPath = strip(rangesPath);
   configPath = strip(configPath);
 
-  if (rangesPath.empty() || configPath.empty()) {
+  if (rangesPath.empty() || configPath.empty())
+  {
     std::cerr << "\n  [Error] Both paths are required.\n";
     pause();
     return;
   }
 
-  try {
+  try
+  {
     Parser::parse(rangesPath, configPath, data);
 
     std::cout << "\n  [OK] Files loaded successfully!\n"
@@ -189,7 +212,9 @@ void Menu::doLoad() {
               << "       Algorithm : "
               << algDesc(data.config.algorithm, data.config.algorithmParam)
               << "\n";
-  } catch (const std::exception &e) {
+  }
+  catch (const std::exception &e)
+  {
     std::cerr << "\n  [Error] " << e.what() << "\n";
   }
   pause();
@@ -197,8 +222,10 @@ void Menu::doLoad() {
 
 //  Handler: Show webs
 
-void Menu::doShowWebs() {
-  if (!data.isLoaded()) {
+void Menu::doShowWebs()
+{
+  if (!data.isLoaded())
+  {
     std::cerr << "\n  [Error] No files loaded. Use option [1] first.\n";
     pause();
     return;
@@ -212,10 +239,12 @@ void Menu::doShowWebs() {
             << "Program points\n";
   std::cout << "  " << std::string(70, '-') << "\n";
 
-  for (const Web &w : data.webs) {
+  for (const Web &w : data.webs)
+  {
     std::ostringstream pts;
     bool first = true;
-    for (int l : w.lines) {
+    for (int l : w.lines)
+    {
       if (!first)
         pts << ",";
       pts << l;
@@ -243,8 +272,10 @@ void Menu::doShowWebs() {
 
 //  Handler: Show interference graph (placeholder)
 
-void Menu::doShowInterference() {
-  if (!data.isLoaded()) {
+void Menu::doShowInterference()
+{
+  if (!data.isLoaded())
+  {
     std::cerr << "\n  [Error] No files loaded. Use option [1] first.\n";
     pause();
     return;
@@ -260,9 +291,12 @@ void Menu::doShowInterference() {
   int edgeCount = 0;
 
   std::cout << "  Interfering pairs:\n\n";
-  for (int i = 0; i < (int)webs.size(); ++i) {
-    for (int j = i + 1; j < (int)webs.size(); ++j) {
-      if (webs[i].interferesWidth(webs[j])) {
+  for (int i = 0; i < (int)webs.size(); ++i)
+  {
+    for (int j = i + 1; j < (int)webs.size(); ++j)
+    {
+      if (webs[i].interferesWidth(webs[j]))
+      {
         std::cout << "    web" << webs[i].id << " (" << webs[i].varName << ")"
                   << "   "
                   << "web" << webs[j].id << " (" << webs[j].varName << ")\n";
@@ -281,33 +315,40 @@ void Menu::doShowInterference() {
 
 //  Handler: Show configuration
 
-void Menu::doShowConfig() {
-  if (!data.isLoaded()) {
+void Menu::doShowConfig()
+{
+  if (!data.isLoaded())
+  {
     std::cerr << "\n  [Error] No files loaded. Use option [1] first.\n";
     pause();
     return;
   }
 
   const Config &c = data.config;
-  auto row = [](const std::string &k, const std::string &v) {
+  auto row = [](const std::string &k, const std::string &v)
+  {
     std::cout << "  " << std::left << std::setw(20) << k << v << "\n";
   };
 
   std::cout << "\n   Configuration " << std::string(41, '-') << "\n\n";
   row("Registers:", std::to_string(c.numRegisters));
   row("Algorithm:", algDesc(c.algorithm, c.algorithmParam));
+  // For now outputFile is always empty
   if (!c.outputFile.empty())
     row("Output file:", c.outputFile);
   std::cout << "\n";
 
   std::cout << "   Raw live ranges per variable " << std::string(27, '-')
             << "\n\n";
-  for (const auto &[var, ranges] : data.rawRanges) {
+  for (const auto &[var, ranges] : data.rawRanges)
+  {
     std::cout << "  " << var << " (" << ranges.size() << " range(s))\n";
-    for (const LiveRange &lr : ranges) {
+    for (const LiveRange &lr : ranges)
+    {
       std::cout << "    ";
       bool first = true;
-      for (int l : lr.lines) {
+      for (int l : lr.lines)
+      {
         if (!first)
           std::cout << ",";
         std::cout << l;
@@ -325,8 +366,10 @@ void Menu::doShowConfig() {
 
 //  Handler: Run allocator (placeholder)
 
-void Menu::doRunAllocator() {
-  if (!data.isLoaded()) {
+void Menu::doRunAllocator()
+{
+  if (!data.isLoaded())
+  {
     std::cerr << "\n  [Error] No files loaded. Use option [1] first.\n";
     pause();
     return;
