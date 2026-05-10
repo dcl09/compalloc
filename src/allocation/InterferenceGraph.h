@@ -3,5 +3,5 @@
 class InterferenceGraph
 {
 public:
-    static Graph<std::string> buildInferenceGraph(const AllocationData &data);
+    static Graph<int> buildInferenceGraph(const AllocationData &data);
 };

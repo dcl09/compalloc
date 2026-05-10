@@ -1,6 +1,6 @@
 #include "InterferenceGraph.h"
 
-Graph<std::string> InterferenceGraph::buildInferenceGraph(const AllocationData &data)
+Graph<int> InterferenceGraph::buildInferenceGraph(const AllocationData &data)
 {
     Graph<int> g;
     // Cada nó do grafo é identificado pelo id da Web.
@@ -19,4 +19,5 @@ Graph<std::string> InterferenceGraph::buildInferenceGraph(const AllocationData &
             }
         }
     }
+    return g;
 }

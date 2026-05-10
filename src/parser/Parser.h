@@ -1,6 +1,7 @@
 #pragma once
 #include "../datastructures/LiveRange.h"
 #include "../datastructures/Web.h"
+#include "../datastructures/AllocationData.h"
 #include <map>
 #include <string>
 #include <vector>
