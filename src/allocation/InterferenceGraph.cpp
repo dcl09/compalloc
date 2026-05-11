@@ -11,7 +11,7 @@ Graph<int> InterferenceGraph::buildInferenceGraph(const AllocationData &data)
     // Iteramos por todos as webs e criamos arestas, se 2 webs estão ativas no mesmo momento
     for (int i = 0; i < data.webs.size(); i++)
     {
-        for (int j = i + 1; i < data.webs.size(); i++)
+        for (int j = i + 1; j < data.webs.size(); j++)
         {
             if (data.webs[i].interferesWidth(data.webs[j]))
             {

@@ -1,3 +1,4 @@
+#pragma once
 #include "../datastructures/Graph.h"
 #include "../datastructures/AllocationData.h"
 class InterferenceGraph
