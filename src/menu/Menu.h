@@ -1,6 +1,6 @@
 #pragma once
-#include "../parser/Parser.h"
 #include "../datastructures/AllocationData.h"
+#include "../parser/Parser.h"
 #include <string>
 
 /**

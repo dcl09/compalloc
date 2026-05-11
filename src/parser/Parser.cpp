@@ -7,15 +7,13 @@
 
 //  String utilities
 
-std::string Parser::trim(const std::string &s)
-{
+std::string Parser::trim(const std::string &s) {
   size_t a = s.find_first_not_of(" \t\r\n");
   size_t b = s.find_last_not_of(" \t\r\n");
   return (a == std::string::npos) ? "" : s.substr(a, b - a + 1);
 }
 
-int Parser::parsePoint(const std::string &raw, bool &isDef, bool &isUse)
-{
+int Parser::parsePoint(const std::string &raw, bool &isDef, bool &isUse) {
   isDef = false;
   isUse = false;
   std::string t = trim(raw);
@@ -23,13 +21,10 @@ int Parser::parsePoint(const std::string &raw, bool &isDef, bool &isUse)
     throw std::runtime_error("Empty program point token");
 
   char last = t.back();
-  if (last == '+')
-  {
+  if (last == '+') {
     isDef = true;
     t.pop_back();
-  }
-  else if (last == '-')
-  {
+  } else if (last == '-') {
     isUse = true;
     t.pop_back();
   }
@@ -38,17 +33,14 @@ int Parser::parsePoint(const std::string &raw, bool &isDef, bool &isUse)
   if (t.empty())
     throw std::runtime_error("Program point token has no number");
 
-  try
-  {
+  try {
     size_t pos;
     int val = std::stoi(t, &pos);
     if (pos != t.size())
       throw std::runtime_error("Unexpected characters in program point: " +
                                raw);
     return val;
-  }
-  catch (const std::invalid_argument &)
-  {
+  } catch (const std::invalid_argument &) {
     throw std::runtime_error("Invalid program point number: " + raw);
   }
 }
@@ -56,8 +48,7 @@ int Parser::parsePoint(const std::string &raw, bool &isDef, bool &isUse)
 //  parseRangesFile
 
 void Parser::parseRangesFile(const std::string &filename,
-                             AllocationData &data)
-{
+                             AllocationData &data) {
   std::ifstream fin(filename);
   if (!fin.is_open())
     throw std::runtime_error("Cannot open ranges file: " + filename);
@@ -66,8 +57,7 @@ void Parser::parseRangesFile(const std::string &filename,
   std::string line;
   int ln = 0;
 
-  while (std::getline(fin, line))
-  {
+  while (std::getline(fin, line)) {
     ++ln;
     std::string t = trim(line);
     if (t.empty() || t[0] == '#')
@@ -75,8 +65,7 @@ void Parser::parseRangesFile(const std::string &filename,
 
     // Expect format: "varName: p1, p2, ..."
     size_t colonPos = t.find(':');
-    if (colonPos == std::string::npos)
-    {
+    if (colonPos == std::string::npos) {
       errors.push_back("Line " + std::to_string(ln) +
                        ": Missing ':' separator");
       continue;
@@ -85,13 +74,11 @@ void Parser::parseRangesFile(const std::string &filename,
     std::string varName = trim(t.substr(0, colonPos));
     std::string rest = trim(t.substr(colonPos + 1));
 
-    if (varName.empty())
-    {
+    if (varName.empty()) {
       errors.push_back("Line " + std::to_string(ln) + ": Empty variable name");
       continue;
     }
-    if (rest.empty())
-    {
+    if (rest.empty()) {
       errors.push_back("Line " + std::to_string(ln) +
                        ": No program points for '" + varName + "'");
       continue;
@@ -105,27 +92,22 @@ void Parser::parseRangesFile(const std::string &filename,
     std::string token;
     bool ok = true;
 
-    while (std::getline(iss, token, ','))
-    {
+    while (std::getline(iss, token, ',')) {
       token = trim(token);
       if (token.empty())
         continue;
 
       bool isDef, isUse;
       int lineNum;
-      try
-      {
+      try {
         lineNum = parsePoint(token, isDef, isUse);
-      }
-      catch (const std::runtime_error &e)
-      {
+      } catch (const std::runtime_error &e) {
         errors.push_back("Line " + std::to_string(ln) + ": " + e.what());
         ok = false;
         break;
       }
 
-      if (lineNum <= 0)
-      {
+      if (lineNum <= 0) {
         errors.push_back("Line " + std::to_string(ln) +
                          ": Program point must be positive, got " +
                          std::to_string(lineNum));
@@ -135,10 +117,8 @@ void Parser::parseRangesFile(const std::string &filename,
 
       lr.lines.insert(lineNum);
 
-      if (isDef)
-      {
-        if (hasDef)
-        {
+      if (isDef) {
+        if (hasDef) {
           errors.push_back(
               "Line " + std::to_string(ln) +
               ": Multiple '+' definitions in one live range for '" + varName +
@@ -147,10 +127,8 @@ void Parser::parseRangesFile(const std::string &filename,
         lr.defLine = lineNum;
         hasDef = true;
       }
-      if (isUse)
-      {
-        if (hasUse)
-        {
+      if (isUse) {
+        if (hasUse) {
           errors.push_back("Line " + std::to_string(ln) +
                            ": Multiple '-' uses in one live range for '" +
                            varName + "'");
@@ -162,8 +140,7 @@ void Parser::parseRangesFile(const std::string &filename,
 
     if (!ok)
       continue;
-    if (lr.lines.empty())
-    {
+    if (lr.lines.empty()) {
       errors.push_back("Line " + std::to_string(ln) + ": Live range for '" +
                        varName + "' has no valid program points");
       continue;
@@ -172,8 +149,7 @@ void Parser::parseRangesFile(const std::string &filename,
     data.rawRanges[varName].push_back(lr);
   }
 
-  if (!errors.empty())
-  {
+  if (!errors.empty()) {
     std::ostringstream oss;
     oss << "Errors in ranges file '" << filename << "' — " << errors.size()
         << " issue(s):\n";
@@ -189,8 +165,7 @@ void Parser::parseRangesFile(const std::string &filename,
 //  parseConfigFile
 
 void Parser::parseConfigFile(const std::string &filename,
-                             AllocationData &data)
-{
+                             AllocationData &data) {
   std::ifstream fin(filename);
   if (!fin.is_open())
     throw std::runtime_error("Cannot open config file: " + filename);
@@ -200,16 +175,14 @@ void Parser::parseConfigFile(const std::string &filename,
   std::string line;
   int ln = 0;
 
-  while (std::getline(fin, line))
-  {
+  while (std::getline(fin, line)) {
     ++ln;
     std::string t = trim(line);
     if (t.empty() || t[0] == '#')
       continue;
 
     size_t colonPos = t.find(':');
-    if (colonPos == std::string::npos)
-    {
+    if (colonPos == std::string::npos) {
       errors.push_back("Line " + std::to_string(ln) +
                        ": Missing ':' separator");
       continue;
@@ -218,10 +191,8 @@ void Parser::parseConfigFile(const std::string &filename,
     std::string key = trim(t.substr(0, colonPos));
     std::string val = trim(t.substr(colonPos + 1));
 
-    if (key == "registers")
-    {
-      try
-      {
+    if (key == "registers") {
+      try {
         size_t pos;
         int n = std::stoi(val, &pos);
         if (pos != val.size())
@@ -230,16 +201,12 @@ void Parser::parseConfigFile(const std::string &filename,
           throw std::range_error("");
         data.config.numRegisters = n;
         sawRegisters = true;
-      }
-      catch (...)
-      {
+      } catch (...) {
         errors.push_back("Line " + std::to_string(ln) +
                          ": 'registers' must be a positive integer, got '" +
                          val + "'");
       }
-    }
-    else if (key == "algorithm")
-    {
+    } else if (key == "algorithm") {
       // May be "basic", "free", "spilling, K", or "splitting, K"
       size_t commaPos = val.find(',');
       std::string algName =
@@ -250,8 +217,7 @@ void Parser::parseConfigFile(const std::string &filename,
                      ::tolower);
 
       if (algName != "basic" && algName != "spilling" &&
-          algName != "splitting" && algName != "free")
-      {
+          algName != "splitting" && algName != "free") {
         errors.push_back("Line " + std::to_string(ln) +
                          ": Unknown algorithm '" + algName +
                          "'. Expected: basic, spilling, splitting, free");
@@ -261,11 +227,9 @@ void Parser::parseConfigFile(const std::string &filename,
       data.config.algorithm = algName;
       sawAlgorithm = true;
 
-      if (commaPos != std::string::npos)
-      {
+      if (commaPos != std::string::npos) {
         std::string paramStr = trim(val.substr(commaPos + 1));
-        try
-        {
+        try {
           size_t pos;
           int k = std::stoi(paramStr, &pos);
           if (pos != paramStr.size())
@@ -273,24 +237,18 @@ void Parser::parseConfigFile(const std::string &filename,
           if (k < 1)
             throw std::range_error("");
           data.config.algorithmParam = k;
-        }
-        catch (...)
-        {
+        } catch (...) {
           errors.push_back(
               "Line " + std::to_string(ln) +
               ": Algorithm parameter must be a positive integer, got '" +
               paramStr + "'");
         }
-      }
-      else if (algName == "spilling" || algName == "splitting")
-      {
+      } else if (algName == "spilling" || algName == "splitting") {
         errors.push_back("Line " + std::to_string(ln) + ": Algorithm '" +
                          algName + "' requires a numeric parameter (e.g., '" +
                          algName + ", 2')");
       }
-    }
-    else
-    {
+    } else {
       errors.push_back("Line " + std::to_string(ln) + ": Unknown key '" + key +
                        "'");
     }
@@ -301,8 +259,7 @@ void Parser::parseConfigFile(const std::string &filename,
   if (!sawAlgorithm)
     errors.emplace_back("Missing required key: 'algorithm'");
 
-  if (!errors.empty())
-  {
+  if (!errors.empty()) {
     std::ostringstream oss;
     oss << "Errors in config file '" << filename << "' — " << errors.size()
         << " issue(s):\n";
@@ -314,40 +271,32 @@ void Parser::parseConfigFile(const std::string &filename,
 
 //  buildWebs - greedy merge of live ranges
 
-void Parser::buildWebs(AllocationData &data)
-{
+void Parser::buildWebs(AllocationData &data) {
   int nextId = 0;
 
-  for (auto &[varName, ranges] : data.rawRanges)
-  {
+  for (auto &[varName, ranges] : data.rawRanges) {
     // Each variable starts with no webs; we'll build them here
     std::vector<Web> varWebs;
 
-    for (const LiveRange &lr : ranges)
-    {
+    for (const LiveRange &lr : ranges) {
       // Find all existing webs for this variable that touch this range
       std::vector<int> mergeTargets;
-      for (int i = 0; i < (int)varWebs.size(); ++i)
-      {
+      for (int i = 0; i < (int)varWebs.size(); ++i) {
         if (varWebs[i].shouldMerge(lr))
           mergeTargets.push_back(i);
       }
 
-      if (mergeTargets.empty())
-      {
+      if (mergeTargets.empty()) {
         // No overlap, therefore create a new web seeded with this range
         varWebs.emplace_back(nextId++, varName, lr);
-      }
-      else
-      {
+      } else {
         // Merge into the first matching web
         int base = mergeTargets[0];
         varWebs[base].mergeFrom(lr);
 
         // If multiple webs now need to be unified (transitive merge),
         // fold them all into 'base' (in reverse order to keep indices valid)
-        for (int i = (int)mergeTargets.size() - 1; i >= 1; --i)
-        {
+        for (int i = (int)mergeTargets.size() - 1; i >= 1; --i) {
           int idx = mergeTargets[i];
           // Merge all lines of this secondary web into base
           for (int l : varWebs[idx].lines)
@@ -367,20 +316,16 @@ void Parser::buildWebs(AllocationData &data)
         // (transitive closure). Simple fix: restart the loop for this var.
         // For compiler-sized inputs this is fine.
         bool changed = true;
-        while (changed)
-        {
+        while (changed) {
           changed = false;
-          for (int i = (int)varWebs.size() - 1; i >= 1; --i)
-          {
-            for (int j = 0; j < i; ++j)
-            {
+          for (int i = (int)varWebs.size() - 1; i >= 1; --i) {
+            for (int j = 0; j < i; ++j) {
               // Check if web i and web j should be merged
               LiveRange rI;
               rI.lines = varWebs[i].lines;
               rI.defLine = varWebs[i].defLine;
               rI.useLine = varWebs[i].useLine;
-              if (varWebs[j].shouldMerge(rI))
-              {
+              if (varWebs[j].shouldMerge(rI)) {
                 for (int l : varWebs[i].lines)
                   varWebs[j].lines.insert(l);
                 if (varWebs[i].defLine != -1 &&
@@ -416,8 +361,7 @@ void Parser::buildWebs(AllocationData &data)
 //  Public entry point
 
 void Parser::parse(const std::string &rangesFile, const std::string &configFile,
-                   AllocationData &data)
-{
+                   AllocationData &data) {
   data = AllocationData{};
   data.rangesFilePath = rangesFile;
   data.configFilePath = configFile;

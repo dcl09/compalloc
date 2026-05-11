@@ -1,7 +1,7 @@
 #pragma once
+#include "../datastructures/AllocationData.h"
 #include "../datastructures/LiveRange.h"
 #include "../datastructures/Web.h"
-#include "../datastructures/AllocationData.h"
 #include <map>
 #include <string>
 #include <vector>
@@ -16,8 +16,7 @@
  * Web construction (merging live ranges) happens in buildWebs(), which is
  * called automatically by parse().
  */
-class Parser
-{
+class Parser {
 public:
   /**
    * @brief Full parse: reads both files and builds webs.
