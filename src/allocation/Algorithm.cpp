@@ -7,23 +7,23 @@ int basicGraphColoring(InterferenceGraph InterferenceGraph, int N) {
       InterferenceGraph.getGraph(); // get a copy of the graph to prevent
                                     // unexpected modifications
   std::unordered_map<int, int> color;
-  std::stack<Vertex<int>> stack;
+  std::stack<Vertex<int>*> stack;
   int colorsUsed = 0;
 
   // no need for exterior loop because we don't allow spilling here
   for (Vertex<int> *vertex : graph.getVertexSet()) {
     if (vertex->getIndegree() < N) {
       graph.removeVertex(vertex->getInfo());
-      stack.push(*vertex);
+      stack.push(vertex);
     }
   }
 
   while (!stack.empty()) {
-    Vertex<int> vertex = stack.top();
+    Vertex<int>* vertex = stack.top();
     stack.pop();
     std::vector<bool> used(N, false);
 
-    for (Edge<int> *edge : vertex.getAdj()) {
+    for (Edge<int> *edge : vertex->getAdj()) {
       Vertex<int> *neighbour = edge->getDest();
       if (color.count(neighbour->getNum()))
         used[color[neighbour->getNum()]] = true;
