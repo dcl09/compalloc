@@ -9,5 +9,5 @@ add_executable(compalloc
         src/main.cpp
         src/menu/Menu.cpp
         src/parser/Parser.cpp
-        src/allocation/InterferenceGraph.cpp
+        src/allocation/RegisterAllocator.cpp
 )

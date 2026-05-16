@@ -1,4 +1,5 @@
 #include "Menu.h"
+#include "../allocation/RegisterAllocator.h"
 #include <iomanip>
 #include <iostream>
 #include <sstream>
@@ -341,8 +342,8 @@ void Menu::doRunAllocator() {
             << "  Registers : " << c.numRegisters << "\n"
             << "  Webs      : " << data.webs.size() << "\n\n";
 
-  // TODO: Plug in RegisterAllocator::run(data) once implemented (T2.1+).
-  std::cerr << "  [Info] Allocator not yet implemented. (T2.1)\n";
+  RegisterAllocator allocator(data);
+  allocator.execute();
 
   pause();
 }
