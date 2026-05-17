@@ -4,8 +4,9 @@
 #include <ostream>
 #include <vector>
 
-void writeOut(AllocationData &data, std::string outputFile) {
-  std::ofstream fout(outputFile);
+void writeOut(AllocationData &data) {
+
+  std::ofstream fout(data.config.outputFile);
   if (!fout.is_open())
     return;
 

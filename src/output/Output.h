@@ -5,4 +5,4 @@
 #include <set>
 #include <string>
 
-void writeOutput(AllocationData &data, std::string outputFile);
+void writeOutput(AllocationData &data);
