@@ -96,13 +96,13 @@ private:
    * O(W² · E/W) = O(W · E) no pior caso, onde W = número de nós e E = número
    * de arestas. Na prática, para grafos esparsos, converge rapidamente.
    */
-  void simplifyGraph(int N);
+  void simplifyGraph(int N, bool clearStack = true);
 
   int countActiveNodes();
   void resetGraphState(const std::set<int> &spilledWebs = {});
   bool assignColors(int N, const std::set<int> &spilledWebs = {},
                     std::unordered_map<int, int> precolored = {});
-  int getHighestDegreeNode(int &maxGapOut,
+  int getHighestDegreeNode(bool useGapTiebreaker, int &maxGapOut,
                            std::set<int>::const_iterator &gapItOut);
   bool performSplit(int webId, std::set<int>::const_iterator gapIt);
 
