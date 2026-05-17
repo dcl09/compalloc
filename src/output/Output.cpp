@@ -1,47 +1,53 @@
 #include "Output.h"
 #include <fstream>
 #include <iostream>
-#include <ostream>
+#include <map>
 #include <vector>
 
-void Output::writeOutput(AllocationData &data) {
-  std::ofstream fout(data.config.outputFile);
-  // early exit if the file is not opened
-  if (!fout.is_open())
-    return;
-
-  // print all merged webs
-  fout << "webs: " << data.webs.size() << "\n";
-  for (const auto &w : data.webs) {
-    fout << "web" << w.id << ": ";
-    bool first = true;
-    for (int l : w.lines) {
-      if (!first)
-        fout << ",";
-      fout << l;
-      if (w.defs.count(l))
-        fout << "+";
-      if (w.uses.count(l))
-        fout << "-";
-      first = false;
+void Output::writeOutput(const AllocationData &data) {
+  if (!data.config.outputFile.empty()) {
+    writeToFile(data, data.config.outputFile);
+  } else {
+    std::map<std::string, std::vector<Web>> grouped;
+    for (const Web &web : data.webs) {
+      grouped[web.varName].push_back(web);
     }
-    fout << "\n";
-  }
 
-  // for all webs, see if their assignment only used registers
-  int usedRegs = 0;
-  bool anyRegUsed = false;
-  for (const auto &w : data.webs) {
-    if (w.assignment != "M")
-      anyRegUsed = true;
+    for (const auto &pair : grouped) {
+      std::cout << pair.first << ":\n";
+      for (const Web &web : pair.second) {
+        std::cout << "  [";
+        for (auto it = web.lines.begin(); it != web.lines.end(); ++it) {
+          std::cout << *it << (std::next(it) != web.lines.end() ? ", " : "");
+        }
+        std::cout << "] -> " << web.assignment << "\n";
+      }
+    }
   }
-
-  // TODO: check registers used calculation
-  fout << "registers: " << (anyRegUsed ? data.config.numRegisters : 0) << "\n";
-  for (const auto &w : data.webs) {
-    fout << w.assignment << ": web" << w.id << "\n";
-  }
-
-  fout.close();
 }
 
+bool Output::writeToFile(const AllocationData &data, const std::string &path) {
+  std::ofstream file(path);
+  if (!file.is_open()) {
+    return false;
+  }
+
+  std::map<std::string, std::vector<Web>> grouped;
+  for (const Web &web : data.webs) {
+    grouped[web.varName].push_back(web);
+  }
+
+  for (const auto &pair : grouped) {
+    file << pair.first << ":\n";
+    for (const Web &web : pair.second) {
+      file << "  [";
+      for (auto it = web.lines.begin(); it != web.lines.end(); ++it) {
+        file << *it << (std::next(it) != web.lines.end() ? ", " : "");
+      }
+      file << "] -> " << web.assignment << "\n";
+    }
+  }
+
+  file.close();
+  return true;
+}

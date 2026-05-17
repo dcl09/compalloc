@@ -1,6 +1,8 @@
 // menu/Menu.cpp
 #include "Menu.h"
 #include "../allocation/RegisterAllocator.h"
+#include "../output/Output.h"
+#include <fstream>
 #include <iomanip>
 #include <iostream>
 #include <set>
@@ -119,11 +121,11 @@ void Menu::run() {
 
     boxDiv();
     boxBlank();
-    boxRow("[1]  Load input files");
+    boxRow("[1]  Load input files & Set output path");
     boxRow("[2]  View webs");
     boxRow("[3]  View interference graph");
     boxRow("[4]  View configuration");
-    boxRow("[5]  Run register allocator");
+    boxRow("[5]  Run register allocator (Auto-save)");
     boxRow("[6]  View allocation results"); 
     boxRow("[0]  Exit");
     boxBlank();
@@ -163,6 +165,12 @@ void Menu::run() {
 //  Handler: Load files
 
 void Menu::doLoad() {
+  auto strip = [](std::string s) {
+    size_t a = s.find_first_not_of(" \t\"");
+    size_t b = s.find_last_not_of(" \t\"");
+    return (a == std::string::npos) ? std::string{} : s.substr(a, b - a + 1);
+  };
+
   std::cout << "\n Enter path to live ranges file: ";
   std::string rangesPath;
   std::getline(std::cin, rangesPath);
@@ -171,23 +179,39 @@ void Menu::doLoad() {
   std::string configPath;
   std::getline(std::cin, configPath);
 
-  // Strip surrounding quotes/spaces
-  auto strip = [](std::string s) {
-    size_t a = s.find_first_not_of(" \t\"");
-    size_t b = s.find_last_not_of(" \t\"");
-    return (a == std::string::npos) ? std::string{} : s.substr(a, b - a + 1);
-  };
   rangesPath = strip(rangesPath);
   configPath = strip(configPath);
 
   if (rangesPath.empty() || configPath.empty()) {
-    std::cerr << "\n  [Error] Both paths are required.\n";
+    std::cerr << "\n  [Error] Both input file paths are required.\n";
     pause();
     return;
   }
 
+  std::string outPath;
+  while (true) {
+    std::cout << " Enter path to save output file: ";
+    std::getline(std::cin, outPath);
+    outPath = strip(outPath);
+
+    if (outPath.empty()) {
+      std::cerr << "  [Error] Output path cannot be empty. Please try again.\n";
+      continue;
+    }
+
+    // Verificar se o ficheiro tem permissões de escrita/pode ser criado
+    std::ofstream testFile(outPath, std::ios::app);
+    if (!testFile.is_open()) {
+      std::cerr << "  [Error] Cannot write to '" << outPath << "'. Check permissions or path.\n";
+      continue;
+    }
+    testFile.close();
+    break;
+  }
+
   try {
     Parser::parse(rangesPath, configPath, data);
+    data.config.outputFile = outPath; // Guardar o caminho validado
 
     // se carregarmos novos ficheiros os resultados da alocação anterior já não são válidos
     allocationDone = false;
@@ -198,7 +222,8 @@ void Menu::doLoad() {
               << "       Registers : " << data.config.numRegisters << "\n"
               << "       Algorithm : "
               << algDesc(data.config.algorithm, data.config.algorithmParam)
-              << "\n";
+              << "\n"
+              << "       Output to : " << data.config.outputFile << "\n";
   } catch (const std::exception &e) {
     std::cerr << "\n  [Error] " << e.what() << "\n";
   }
@@ -363,7 +388,14 @@ void Menu::doRunAllocator() {
   // marcar alocação como concluída
   allocationDone = true;
 
-  // mostrar resultados imediatamente em vez de navegar manualmente até à opção
+  // guardar automaticamente no output configurado
+  if (Output::writeToFile(data, data.config.outputFile)) {
+    std::cout << "  [OK] Results automatically saved to: " << data.config.outputFile << "\n";
+  } else {
+    std::cerr << "  [Error] Failed to save results to: " << data.config.outputFile << "\n";
+  }
+
+  // mostrar resultados imediatamente
   displayResults();
 }
 

@@ -136,11 +136,11 @@ private:
   // Handlers de opções do menu
 
   /**
-   * @brief [Opção 1] Lê e processa os ficheiros de entrada.
+   * @brief [Opção 1] Lê e processa os ficheiros de entrada e prepara ficheiro de saída.
    *
-   * @details Solicita ao utilizador os caminhos para o ficheiro de live ranges
-   * e para o ficheiro de configuração. Chama @ref Parser::parse e apresenta
-   * um resumo do resultado (número de variáveis, webs e registos). Em caso
+   * @details Solicita ao utilizador os caminhos para o ficheiro de live ranges,
+   * configuração, e o caminho para onde guardar automaticamente a alocação.
+   * Chama @ref Parser::parse e apresenta um resumo do resultado. Em caso
    * de erro, apresenta a mensagem de exceção sem terminar o programa.
    *
    * Também reinicia @ref allocationDone para false, pois carregar novos ficheiros
@@ -198,12 +198,12 @@ private:
   void doShowConfig();
 
   /**
-   * @brief [Opção 5] Executa o alocador de registos e apresenta o resultado.
+   * @brief [Opção 5] Executa o alocador de registos, guarda e apresenta o resultado.
    *
    * @details Constrói um @ref RegisterAllocator com os dados atuais e chama
-   * @ref RegisterAllocator::execute. Define @ref allocationDone como true e
-   * imediatamente chama @ref displayResults para o user ver o output sem
-   * navegar para a opção 6.
+   * @ref RegisterAllocator::execute. Define @ref allocationDone como true,
+   * chama o @ref Output::writeToFile automaticamente, e
+   * imediatamente chama @ref displayResults para o user ver o output.
    *
    * Requer que os dados estejam carregados.
    *

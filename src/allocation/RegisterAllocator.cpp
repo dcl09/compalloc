@@ -83,19 +83,21 @@ void RegisterAllocator::simplifyGraph(int N) {
 int RegisterAllocator::countActiveNodes() {
   int activeCount = 0;
   for (auto v : originalGraph.getVertexSet()) {
-    if (v->isActive()) activeCount++;
+    if (v->isActive())
+      activeCount++;
   }
   return activeCount;
 }
 
-void RegisterAllocator::resetGraphState(const std::set<int>& spilledWebs) {
+void RegisterAllocator::resetGraphState(const std::set<int> &spilledWebs) {
   for (auto v : originalGraph.getVertexSet()) {
     bool isSpilled = (spilledWebs.find(v->getInfo()) != spilledWebs.end());
     v->setActive(!isSpilled);
   }
 }
 
-bool RegisterAllocator::assignColors(int N, const std::set<int>& spilledWebs, std::unordered_map<int, int> colorMap) {
+bool RegisterAllocator::assignColors(int N, const std::set<int> &spilledWebs,
+                                     std::unordered_map<int, int> colorMap) {
   while (!this->simplifyStack.empty()) {
     int currentId = this->simplifyStack.top();
     this->simplifyStack.pop();
@@ -106,9 +108,11 @@ bool RegisterAllocator::assignColors(int N, const std::set<int>& spilledWebs, st
 
     for (Edge<int> *edge : originalNode->getAdj()) {
       int neighborId = edge->getDest()->getInfo();
-      if (edge->getDest()->isActive() && colorMap.find(neighborId) != colorMap.end()) {
+      if (edge->getDest()->isActive() &&
+          colorMap.find(neighborId) != colorMap.end()) {
         int neighborColor = colorMap[neighborId];
-        if (neighborColor < N) usedColors[neighborColor] = true;
+        if (neighborColor < N)
+          usedColors[neighborColor] = true;
       }
     }
 
@@ -120,7 +124,8 @@ bool RegisterAllocator::assignColors(int N, const std::set<int>& spilledWebs, st
       }
     }
 
-    if (assignedColor == -1) return false;
+    if (assignedColor == -1)
+      return false;
     colorMap[currentId] = assignedColor;
   }
 
@@ -130,13 +135,14 @@ bool RegisterAllocator::assignColors(int N, const std::set<int>& spilledWebs, st
     } else if (colorMap.find(web.id) != colorMap.end()) {
       web.assignment = "r" + std::to_string(colorMap[web.id]);
     } else {
-      web.assignment = "M"; 
+      web.assignment = "M";
     }
   }
   return true;
 }
 
-int RegisterAllocator::getHighestDegreeNode(int &maxGapOut, std::set<int>::const_iterator &gapItOut) {
+int RegisterAllocator::getHighestDegreeNode(
+    int &maxGapOut, std::set<int>::const_iterator &gapItOut) {
   int maxDegree = -1;
   maxGapOut = 0;
   int bestNode = -1;
@@ -160,7 +166,8 @@ int RegisterAllocator::getHighestDegreeNode(int &maxGapOut, std::set<int>::const
   return bestNode;
 }
 
-bool RegisterAllocator::performSplit(int webId, std::set<int>::const_iterator gapIt) {
+bool RegisterAllocator::performSplit(int webId,
+                                     std::set<int>::const_iterator gapIt) {
   Web &w = data.webs[webId];
   int pointL = *gapIt;
   int pointR = *std::next(gapIt);
@@ -193,7 +200,8 @@ bool RegisterAllocator::runBasicAllocation() {
   resetGraphState();
   simplifyGraph(N);
 
-  if (countActiveNodes() > 0) return false;
+  if (countActiveNodes() > 0)
+    return false;
   return assignColors(N);
 }
 
@@ -205,19 +213,22 @@ bool RegisterAllocator::runSpillingAllocation(int K) {
     resetGraphState(spilledWebs);
     simplifyGraph(N);
 
-    if (countActiveNodes() == 0) break;
+    if (countActiveNodes() == 0)
+      break;
 
     int dummyGap;
     std::set<int>::const_iterator dummyIt;
     int bestNode = getHighestDegreeNode(dummyGap, dummyIt);
 
-    if (bestNode != -1) spilledWebs.insert(bestNode);
+    if (bestNode != -1)
+      spilledWebs.insert(bestNode);
   }
 
   resetGraphState(spilledWebs);
   simplifyGraph(N);
 
-  if (countActiveNodes() > 0) return false;
+  if (countActiveNodes() > 0)
+    return false;
   return assignColors(N, spilledWebs);
 }
 
@@ -228,26 +239,27 @@ bool RegisterAllocator::runSplittingAllocation(int K) {
     resetGraphState();
     simplifyGraph(N);
 
-    if (countActiveNodes() == 0) return assignColors(N);
+    if (countActiveNodes() == 0)
+      return assignColors(N);
 
     int maxGap;
     std::set<int>::const_iterator gapIt;
     int bestNode = getHighestDegreeNode(maxGap, gapIt);
 
-    if (bestNode == -1 || maxGap == 0) break;
+    if (bestNode == -1 || maxGap == 0)
+      break;
     performSplit(bestNode, gapIt);
   }
 
   resetGraphState();
   simplifyGraph(N);
 
-  if (countActiveNodes() == 0) return assignColors(N);
+  if (countActiveNodes() == 0)
+    return assignColors(N);
   return false;
 }
 
-bool RegisterAllocator::runBacktracking(int K) {
-  return false;
-}
+bool RegisterAllocator::runBacktracking(int K) { return false; }
 
 bool RegisterAllocator::runHybridAllocation(int N) {
   std::set<int> alreadySplit;
@@ -258,12 +270,14 @@ bool RegisterAllocator::runHybridAllocation(int N) {
     simplifyGraph(N);
 
     int remainingNodes = countActiveNodes();
-    if (remainingNodes == 0) return assignColors(N, spilledWebs);
+    if (remainingNodes == 0)
+      return assignColors(N, spilledWebs);
 
     if (remainingNodes <= 20) {
       std::vector<int> hardNodes;
       for (auto v : originalGraph.getVertexSet()) {
-        if (v->isActive()) hardNodes.push_back(v->getInfo());
+        if (v->isActive())
+          hardNodes.push_back(v->getInfo());
       }
 
       std::unordered_map<int, int> hardColors;
@@ -276,12 +290,14 @@ bool RegisterAllocator::runHybridAllocation(int N) {
     double minSpillCost = INF;
 
     for (auto v : originalGraph.getVertexSet()) {
-      if (!v->isActive()) continue;
+      if (!v->isActive())
+        continue;
 
       int id = v->getInfo();
       Web &w = data.webs[id];
       int degree = getActiveDegree(v);
-      if (degree == 0) degree = 1;
+      if (degree == 0)
+        degree = 1;
 
       double cost = (double)(w.defs.size() + w.uses.size()) / degree;
       if (cost < minSpillCost) {
@@ -326,7 +342,7 @@ bool RegisterAllocator::solveBacktracking(
       if (solveBacktracking(nodes, idx + 1, N, colors)) {
         return true;
       }
-      colors.erase(nodeId); 
+      colors.erase(nodeId);
     }
   }
   return false;

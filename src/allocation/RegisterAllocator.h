@@ -23,9 +23,9 @@
 #pragma once
 #include "../datastructures/AllocationData.h"
 #include "../datastructures/Graph.h"
+#include <set>
 #include <stack>
 #include <unordered_map>
-#include <set>
 
 /**
  * @brief Implementa a alocação de registos por coloração do grafo de
@@ -99,9 +99,11 @@ private:
   void simplifyGraph(int N);
 
   int countActiveNodes();
-  void resetGraphState(const std::set<int>& spilledWebs = {});
-  bool assignColors(int N, const std::set<int>& spilledWebs = {}, std::unordered_map<int, int> precolored = {});
-  int getHighestDegreeNode(int &maxGapOut, std::set<int>::const_iterator &gapItOut);
+  void resetGraphState(const std::set<int> &spilledWebs = {});
+  bool assignColors(int N, const std::set<int> &spilledWebs = {},
+                    std::unordered_map<int, int> precolored = {});
+  int getHighestDegreeNode(int &maxGapOut,
+                           std::set<int>::const_iterator &gapItOut);
   bool performSplit(int webId, std::set<int>::const_iterator gapIt);
 
   /**

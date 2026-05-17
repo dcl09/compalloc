@@ -60,11 +60,11 @@ int main(int argc, char *argv[]) {
 
     Parser::parse(rangesFile, registersFile, data);
 
+    data.config.outputFile = outputFile;
+
     RegisterAllocator allocator(data);
     allocator.execute();
 
-    // TODO: Escrever resultado no outputFile (ver formato em Figura 11/12 do
-    // enunciado).
     Output::writeOutput(data);
     return 0;
   }
