@@ -7,6 +7,7 @@ RegisterAllocator::RegisterAllocator(AllocationData &parsedData)
 
 void RegisterAllocator::buildInterferenceGraph() {
   for (Vertex<int> *v : originalGraph.getVertexSet()) {
+    v->removeOutgoingEdges();
     delete v;
   }
   Graph<int> emptyGraph;
@@ -123,6 +124,8 @@ bool RegisterAllocator::assignColors(int N, const std::set<int> &spilledWebs,
 
 bool RegisterAllocator::performSplit(int webId,
                                      std::set<int>::const_iterator gapIt) {
+  data.webs.reserve(data.webs.size() + 1);
+
   Web &w = data.webs[webId];
   int pointL = *gapIt;
   int pointR = *std::next(gapIt);
@@ -155,7 +158,8 @@ bool RegisterAllocator::runBasicAllocation() {
   resetGraphState();
   simplifyGraph(N, true);
 
-  if (countActiveNodes() > 0) return false;
+  if (countActiveNodes() > 0)
+    return false;
   return assignColors(N);
 }
 
@@ -164,28 +168,42 @@ bool RegisterAllocator::runSpillingAllocation(int K) {
   std::set<int> spilledWebs;
 
   resetGraphState();
-  simplifyGraph(N, true); // Simplificação inicial, limpa a stack
+  simplifyGraph(N, true);
 
   for (int spilled = 0; spilled < K; ++spilled) {
-    if (countActiveNodes() == 0) break;
+    if (countActiveNodes() == 0)
+      break;
 
-    int dummyGap;
-    std::set<int>::const_iterator dummyIt;
-    // Pede o maior grau SEM o tie-breaker do Splitting
-    int bestNode = getHighestDegreeNode(false, dummyGap, dummyIt);
+    int bestNode = -1;
+    double minSpillCost = INF;
+
+    for (auto v : originalGraph.getVertexSet()) {
+      if (!v->isActive())
+        continue;
+
+      int id = v->getInfo();
+      Web &w = data.webs[id];
+      int degree = getActiveDegree(v);
+      if (degree == 0)
+        degree = 1;
+
+      double cost = (double)(w.defs.size() + w.uses.size()) / degree;
+      if (cost < minSpillCost) {
+        minSpillCost = cost;
+        bestNode = id;
+      }
+    }
 
     if (bestNode != -1) {
       spilledWebs.insert(bestNode);
-      originalGraph.findVertex(bestNode)->setActive(false); // Oculta o nó do grafo
-      
-      // Continua a simplificação a partir de onde ficou (PRESERVA A STACK!)
-      simplifyGraph(N, false); 
+      originalGraph.findVertex(bestNode)->setActive(false);
+      simplifyGraph(N, false);
     }
   }
 
-  // Se mesmo após o Spill iterativo o grafo empancar, falha a alocação
-  if (countActiveNodes() > 0) return false;
-  
+  if (countActiveNodes() > 0)
+    return false;
+
   return assignColors(N, spilledWebs);
 }
 
@@ -196,21 +214,24 @@ bool RegisterAllocator::runSplittingAllocation(int K) {
     resetGraphState();
     simplifyGraph(N, true);
 
-    if (countActiveNodes() == 0) return assignColors(N);
+    if (countActiveNodes() == 0)
+      return assignColors(N);
 
     int maxGap;
     std::set<int>::const_iterator gapIt;
-    // aqui usamos true para ativar o desempate pelo maior Gap
-    int bestNode = getHighestDegreeNode(true, maxGap, gapIt); 
+    int bestNode = getHighestDegreeNode(true, maxGap, gapIt);
 
-    if (bestNode == -1 || maxGap == 0) break;
+    if (bestNode == -1 || maxGap <= 1)
+      break;
+
     performSplit(bestNode, gapIt);
   }
 
   resetGraphState();
   simplifyGraph(N, true);
 
-  if (countActiveNodes() == 0) return assignColors(N);
+  if (countActiveNodes() == 0)
+    return assignColors(N);
   return false;
 }
 
@@ -225,12 +246,14 @@ bool RegisterAllocator::runHybridAllocation(int N) {
     simplifyGraph(N, true);
 
     int remainingNodes = countActiveNodes();
-    if (remainingNodes == 0) return assignColors(N, spilledWebs);
+    if (remainingNodes == 0)
+      return assignColors(N, spilledWebs);
 
     if (remainingNodes <= 20) {
       std::vector<int> hardNodes;
       for (auto v : originalGraph.getVertexSet()) {
-        if (v->isActive()) hardNodes.push_back(v->getInfo());
+        if (v->isActive())
+          hardNodes.push_back(v->getInfo());
       }
 
       std::unordered_map<int, int> hardColors;
@@ -243,12 +266,14 @@ bool RegisterAllocator::runHybridAllocation(int N) {
     double minSpillCost = INF;
 
     for (auto v : originalGraph.getVertexSet()) {
-      if (!v->isActive()) continue;
+      if (!v->isActive())
+        continue;
 
       int id = v->getInfo();
       Web &w = data.webs[id];
       int degree = getActiveDegree(v);
-      if (degree == 0) degree = 1;
+      if (degree == 0)
+        degree = 1;
 
       double cost = (double)(w.defs.size() + w.uses.size()) / degree;
       if (cost < minSpillCost) {
@@ -321,7 +346,9 @@ void RegisterAllocator::simplifyGraph(int N, bool clearStack) {
   }
 }
 
-int RegisterAllocator::getHighestDegreeNode(bool useGapTiebreaker, int &maxGapOut, std::set<int>::const_iterator &gapItOut) {
+int RegisterAllocator::getHighestDegreeNode(
+    bool useGapTiebreaker, int &maxGapOut,
+    std::set<int>::const_iterator &gapItOut) {
   int maxDegree = -1;
   maxGapOut = 0;
   int bestNode = -1;
@@ -333,7 +360,8 @@ int RegisterAllocator::getHighestDegreeNode(bool useGapTiebreaker, int &maxGapOu
         int maxGap = 0;
         auto currentGap = data.webs[v->getInfo()].longest_dead_interval(maxGap);
 
-        if (degree > maxDegree || (useGapTiebreaker && degree == maxDegree && maxGap > maxGapOut)) {
+        if (degree > maxDegree ||
+            (useGapTiebreaker && degree == maxDegree && maxGap > maxGapOut)) {
           maxDegree = degree;
           maxGapOut = maxGap;
           gapItOut = currentGap;
@@ -344,7 +372,3 @@ int RegisterAllocator::getHighestDegreeNode(bool useGapTiebreaker, int &maxGapOu
   }
   return bestNode;
 }
-
-
-
-
