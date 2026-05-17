@@ -25,6 +25,7 @@
 #include "../datastructures/Graph.h"
 #include <stack>
 #include <unordered_map>
+#include <set>
 
 /**
  * @brief Implementa a alocação de registos por coloração do grafo de
@@ -96,6 +97,12 @@ private:
    * de arestas. Na prática, para grafos esparsos, converge rapidamente.
    */
   void simplifyGraph(int N);
+
+  int countActiveNodes();
+  void resetGraphState(const std::set<int>& spilledWebs = {});
+  bool assignColors(int N, const std::set<int>& spilledWebs = {}, std::unordered_map<int, int> precolored = {});
+  int getHighestDegreeNode(int &maxGapOut, std::set<int>::const_iterator &gapItOut);
+  bool performSplit(int webId, std::set<int>::const_iterator gapIt);
 
   /**
    * @brief Executa o algoritmo básico de coloração greedy (T2.1).
@@ -187,13 +194,6 @@ private:
    */
   bool solveBacktracking(const std::vector<int> &nodes, int idx, int N,
                          std::unordered_map<int, int> &colors);
-
-  /**
-   * @brief Função auxiliar para unificar a coloração após
-   * simplificação/backtracking
-   */
-  bool assignColorsWithPrecolored(int N, const std::set<int> &spilledWebs,
-                                  std::unordered_map<int, int> colorMap);
 
   bool runBacktracking(int K);
 
