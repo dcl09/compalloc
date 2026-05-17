@@ -24,6 +24,7 @@
 #include "../datastructures/AllocationData.h"
 #include "../datastructures/Graph.h"
 #include <stack>
+#include <unordered_map>
 
 /**
  * @brief Implementa a alocação de registos por coloração do grafo de
@@ -172,6 +173,21 @@ private:
    */
 
   bool runSplittingAllocation(int K);
+
+  /**
+   * @brief Pipeline Híbrido Recomendado (Backtracking + Heurística Split/Spill)
+   */
+  bool runHybridAllocation(int N);
+
+  /**
+   * @brief Backtracking (Força Bruta Otimizada) para grafos/resíduos <= 20 nós
+   */
+  bool solveBacktracking(const std::vector<int>& nodes, int idx, int N, std::unordered_map<int, int>& colors);
+
+  /**
+   * @brief Função auxiliar para unificar a coloração após simplificação/backtracking
+   */
+  bool assignColorsWithPrecolored(int N, const std::set<int>& spilledWebs, std::unordered_map<int, int> colorMap);
 
 public:
   /**

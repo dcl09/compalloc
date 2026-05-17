@@ -44,3 +44,4 @@ void Output::writeOutput(AllocationData &data) {
 
   fout.close();
 }
+
