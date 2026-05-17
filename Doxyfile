@@ -1,0 +1,38 @@
+
+PROJECT_NAME           = "Compiler Register Allocation Algorithms"
+PROJECT_NUMBER         = "v1.0"
+PROJECT_BRIEF          = "An advanced graph coloring register allocator implementing basic, spilling, splitting, and hybrid allocation strategies."
+
+OUTPUT_DIRECTORY       = docs
+INPUT                  = src
+RECURSIVE              = YES
+FILE_PATTERNS          = *.cpp *.h
+EXCLUDE_PATTERNS       = */build/* *.idea/*
+
+OPTIMIZE_OUTPUT_FOR_CXX = YES
+BUILTIN_STL_SUPPORT     = YES
+MARKDOWN_SUPPORT        = YES
+TAB_SIZE                = 2
+
+EXTRACT_ALL            = YES
+EXTRACT_PRIVATE        = YES
+EXTRACT_STATIC         = YES
+SOURCE_BROWSER         = YES
+INLINE_SOURCES         = YES
+REFERENCED_BY_RELATION = YES
+REFERENCES_RELATION    = YES
+
+GENERATE_HTML          = YES
+HTML_OUTPUT            = html
+HTML_FILE_EXTENSION    = .html
+GENERATE_TREEVIEW      = YES
+HTML_COLORSTYLE        = TOGGLE
+HTML_COLORSTYLE_TOPLINK = YES
+DISABLE_INDEX          = NO
+HTML_DYNAMIC_SECTIONS  = YES
+HTML_CODE_FOLDING      = YES
+
+SEARCHENGINE           = YES
+SEARCHENGINE_URL       = 
+GENERATE_LATEX         = NO
+HAVE_DOT               = NO

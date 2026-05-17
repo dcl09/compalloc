@@ -6,24 +6,20 @@ RegisterAllocator::RegisterAllocator(AllocationData &parsedData)
 }
 
 void RegisterAllocator::buildInterferenceGraph() {
-  for (Vertex<int> *v : originalGraph.getVertexSet()) {
-    v->removeOutgoingEdges();
-    delete v;
-  }
-  Graph<int> emptyGraph;
-  this->originalGraph = emptyGraph;
+  std::vector<int> ids;
+  for (auto v : originalGraph.getVertexSet())
+    ids.push_back(v->getInfo());
+  for (int id : ids)
+    originalGraph.removeVertex(id);
 
-  for (auto w : data.webs) {
+  for (auto &w : data.webs)
     originalGraph.addVertex(w.id);
-  }
-  for (int i = 0; i < data.webs.size(); i++) {
-    for (int j = i + 1; j < data.webs.size(); j++) {
-      if (data.webs[i].interferesWidth(data.webs[j])) {
+
+  for (int i = 0; i < (int)data.webs.size(); i++)
+    for (int j = i + 1; j < (int)data.webs.size(); j++)
+      if (data.webs[i].interferesWidth(data.webs[j]))
         originalGraph.addBidirectionalEdge(data.webs[i].id, data.webs[j].id,
                                            1.0);
-      }
-    }
-  }
 }
 
 void RegisterAllocator::execute() {
@@ -124,6 +120,10 @@ bool RegisterAllocator::assignColors(int N, const std::set<int> &spilledWebs,
 
 bool RegisterAllocator::performSplit(int webId,
                                      std::set<int>::const_iterator gapIt) {
+  if (gapIt == data.webs[webId].lines.end() ||
+      std::next(gapIt) == data.webs[webId].lines.end())
+    return false;
+
   data.webs.reserve(data.webs.size() + 1);
 
   Web &w = data.webs[webId];
@@ -235,8 +235,6 @@ bool RegisterAllocator::runSplittingAllocation(int K) {
   return false;
 }
 
-bool RegisterAllocator::runBacktracking(int K) { return false; }
-
 bool RegisterAllocator::runHybridAllocation(int N) {
   std::set<int> alreadySplit;
   std::set<int> spilledWebs;
@@ -280,6 +278,10 @@ bool RegisterAllocator::runHybridAllocation(int N) {
         minSpillCost = cost;
         bestNode = id;
       }
+    }
+
+    if (bestNode == -1) {
+      return false;
     }
 
     int maxGap = 0;

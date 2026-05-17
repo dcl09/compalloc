@@ -1,6 +1,35 @@
 // Original code by Gonçalo Leão
 // Updated by DA 2024/2025 Team
 
+/**
+ * @file Graph.h
+ * @brief Implementação genérica de grafo dirigido com suporte a arestas
+ *        bidirecionais, pesos e fluxo.
+ *
+ * @details Fornece três classes template interdependentes:
+ * - @ref Vertex<T>, nó do grafo com lista de adjacência de saída e entrada.
+ * - @ref Edge<T>, aresta dirigida com peso, fluxo e ponteiro de reverse.
+ * - @ref Graph<T>, contentor de vértices com operações de adição, remoção
+ *                    e pesquisa.
+ *
+ * O parâmetro de tipo `T` representa a informação armazenada em cada vértice.
+ * No contexto deste projeto, `T = int` e o valor armazenado é o **ID da web**
+ * (@ref Web::id), o que permite aceder diretamente à web correspondente em
+ * `AllocationData::webs[id]`.
+ *
+ * ### Extensão para alocação de registos
+ * Foi adicionado o campo `active` a @ref Vertex para suportar a técnica de
+ * **soft delete** (remoção lógica) usada em @ref
+ * RegisterAllocator::simplifyGraph. Em vez de remover fisicamente o vértice do
+ * grafo (o que invalidaria ponteiros e seria custoso), o vértice é marcado como
+ * inativo. Todos os algoritmos do alocador que calculam grau ou percorrem
+ * vizinhos verificam esta flag antes de considerar um vértice.
+ *
+ * @note O código base foi desenvolvido pela equipa da unidade curricular
+ * L.EIC016 (Design of Algorithms, DA 2024/2025). As adições específicas
+ * para este projeto estão assinaladas com "// Added".
+ */
+
 #ifndef DA_TP_CLASSES_GRAPH
 #define DA_TP_CLASSES_GRAPH
 
@@ -430,7 +459,16 @@ inline void deleteMatrix(double **m, int n) {
   }
 }
 
+// Changed destructor
 template <class T> Graph<T>::~Graph() {
+  for (auto v : vertexSet) {
+    v->removeOutgoingEdges();
+  }
+
+  for (auto v : vertexSet) {
+    delete v;
+  }
+
   deleteMatrix(distMatrix, vertexSet.size());
   deleteMatrix(pathMatrix, vertexSet.size());
 }
