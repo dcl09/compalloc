@@ -39,8 +39,8 @@
 
 #include "allocation/RegisterAllocator.h"
 #include "menu/Menu.h"
-#include "parser/Parser.h"
 #include "output/Output.h"
+#include "parser/Parser.h"
 
 /**
  * @brief Ponto de entrada do programa.
@@ -65,7 +65,6 @@ int main(int argc, char *argv[]) {
 
     // TODO: Escrever resultado no outputFile (ver formato em Figura 11/12 do
     // enunciado).
-
     Output::writeOutput(data);
     return 0;
   }

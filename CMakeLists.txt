@@ -10,4 +10,5 @@ add_executable(compalloc
         src/menu/Menu.cpp
         src/parser/Parser.cpp
         src/allocation/RegisterAllocator.cpp
+        src/output/Output.cpp
 )
