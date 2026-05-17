@@ -6,9 +6,11 @@
 
 void Output::writeOutput(AllocationData &data) {
   std::ofstream fout(data.config.outputFile);
+  // early exit if the file is not opened
   if (!fout.is_open())
     return;
 
+  // print all merged webs
   fout << "webs: " << data.webs.size() << "\n";
   for (const auto &w : data.webs) {
     fout << "web" << w.id << ": ";
@@ -26,6 +28,7 @@ void Output::writeOutput(AllocationData &data) {
     fout << "\n";
   }
 
+  // for all webs, see if their assignment only used registers
   int usedRegs = 0;
   bool anyRegUsed = false;
   for (const auto &w : data.webs) {
