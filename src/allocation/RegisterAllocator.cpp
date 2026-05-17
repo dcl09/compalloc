@@ -33,16 +33,17 @@ void RegisterAllocator::execute() {
   bool success = false;
   if (alg == "basic") {
     success = runBasicAllocation();
-  } else if (alg == "spilling") {
-    success = runSpillingAllocation(k);
-  } else if (alg == "splitting") {
-    success = runSplittingAllocation(k);
-  }
+    /** } else if (alg == "spilling") {
+      success = runSpillingAllocation(k);
+    } else if (alg == "splitting") {
+      success = runSplittingAllocation(k);
+    }**/
 
-  // Se falhou, atualiza todas as webs para "M"
-  if (!success) {
-    for (auto &web : data.webs) {
-      web.assignment = "M";
+    // Se falhou, atualiza todas as webs para "M"
+    if (!success) {
+      for (auto &web : data.webs) {
+        web.assignment = "M";
+      }
     }
   }
 }
@@ -70,6 +71,7 @@ void RegisterAllocator::simplifyGraph(int N) {
 }
 
 bool RegisterAllocator::runBasicAllocation() {
+  this->workGraph = this->originalGraph;
   int N = data.config.numRegisters;
 
   simplifyGraph(N);

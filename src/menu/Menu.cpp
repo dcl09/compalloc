@@ -161,7 +161,7 @@ void Menu::doLoad() {
   std::string rangesPath;
   std::getline(std::cin, rangesPath);
 
-  std::cout << " Enter path to config file     : ";
+  std::cout << " Enter path to config file: ";
   std::string configPath;
   std::getline(std::cin, configPath);
 
@@ -208,9 +208,8 @@ void Menu::doShowWebs() {
   std::cout << "\n   Webs (" << data.webs.size() << ") " << std::string(47, '-')
             << "\n\n";
 
-  std::cout << "  " << std::left << std::setw(8) << "Web" << std::setw(10)
-            << "Variable" << std::setw(8) << "Def" << std::setw(8) << "Use"
-            << "Program points\n";
+  std::cout << "  " << std::left << std::setw(8) << "Web" << std::setw(12)
+            << "Variable" << "Program points\n";
   std::cout << "  " << std::string(70, '-') << "\n";
 
   for (const Web &w : data.webs) {
@@ -220,23 +219,32 @@ void Menu::doShowWebs() {
       if (!first)
         pts << ",";
       pts << l;
-      if (l == w.defLine)
-        pts << "+";
-      if (l == w.useLine)
-        pts << "-";
+
+      bool hasDef = w.defs.count(l);
+      bool hasUse = w.uses.count(l);
+
+      if (hasDef && hasUse) {
+        // Se tiver uma defininição e uso, então segundo o exemplo do ouput do
+        // guião posso remover o +- Foi escolhido apenas não mostrar o +- em vez
+        // de alterar o algoritmo de juntar LiveRanges, porque esses dados de
+        // def e use podem ser importantes para o splitting
+      } else {
+        if (hasDef)
+          pts << "+";
+        if (hasUse)
+          pts << "-";
+      }
+
       first = false;
     }
     std::string ptsStr = pts.str();
-    if ((int)ptsStr.size() > 34)
-      ptsStr = ptsStr.substr(0, 31) + "...";
+
+    if ((int)ptsStr.size() > 50)
+      ptsStr = ptsStr.substr(0, 47) + "...";
 
     std::cout << "  " << std::left << std::setw(8)
-              << ("web" + std::to_string(w.id)) << std::setw(10) << w.varName
-              << std::setw(8)
-              << (w.defLine == -1 ? "-" : std::to_string(w.defLine))
-              << std::setw(8)
-              << (w.useLine == -1 ? "-" : std::to_string(w.useLine)) << ptsStr
-              << "\n";
+              << ("web" + std::to_string(w.id)) << std::setw(12) << w.varName
+              << ptsStr << "\n";
   }
   std::cout << "\n  Total: " << data.webs.size() << " web(s)\n";
   pause();
@@ -297,7 +305,7 @@ void Menu::doShowConfig() {
   std::cout << "\n   Configuration " << std::string(41, '-') << "\n\n";
   row("Registers:", std::to_string(c.numRegisters));
   row("Algorithm:", algDesc(c.algorithm, c.algorithmParam));
-  // For now outputFile is always empty
+
   if (!c.outputFile.empty())
     row("Output file:", c.outputFile);
   std::cout << "\n";
@@ -313,10 +321,12 @@ void Menu::doShowConfig() {
         if (!first)
           std::cout << ",";
         std::cout << l;
-        if (l == lr.defLine)
+
+        if (lr.defs.count(l))
           std::cout << "+";
-        if (l == lr.useLine)
+        if (lr.uses.count(l))
           std::cout << "-";
+
         first = false;
       }
       std::cout << "\n";

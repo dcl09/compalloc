@@ -17,8 +17,8 @@ private:
 
   // Algoritmos internos
   bool runBasicAllocation();
-  bool runSpillingAllocation(int K);
-  bool runSplittingAllocation(int K);
+  /*bool runSpillingAllocation(int K);
+  bool runSplittingAllocation(int K);*/
 
 public:
   explicit RegisterAllocator(AllocationData &parsedData);

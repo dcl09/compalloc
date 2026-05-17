@@ -61,9 +61,8 @@ void Parser::parseRangesFile(const std::string &filename,
     ++ln;
     std::string t = trim(line);
     if (t.empty() || t[0] == '#')
-      continue; // skip blanks and comments
+      continue;
 
-    // Expect format: "varName: p1, p2, ..."
     size_t colonPos = t.find(':');
     if (colonPos == std::string::npos) {
       errors.push_back("Line " + std::to_string(ln) +
@@ -84,9 +83,7 @@ void Parser::parseRangesFile(const std::string &filename,
       continue;
     }
 
-    // Parse the comma-separated program points
     LiveRange lr;
-    bool hasDef = false, hasUse = false;
 
     std::istringstream iss(rest);
     std::string token;
@@ -118,23 +115,10 @@ void Parser::parseRangesFile(const std::string &filename,
       lr.lines.insert(lineNum);
 
       if (isDef) {
-        if (hasDef) {
-          errors.push_back(
-              "Line " + std::to_string(ln) +
-              ": Multiple '+' definitions in one live range for '" + varName +
-              "'");
-        }
-        lr.defLine = lineNum;
-        hasDef = true;
+        lr.defs.insert(lineNum);
       }
       if (isUse) {
-        if (hasUse) {
-          errors.push_back("Line " + std::to_string(ln) +
-                           ": Multiple '-' uses in one live range for '" +
-                           varName + "'");
-        }
-        lr.useLine = lineNum;
-        hasUse = true;
+        lr.uses.insert(lineNum);
       }
     }
 
@@ -298,17 +282,14 @@ void Parser::buildWebs(AllocationData &data) {
         // fold them all into 'base' (in reverse order to keep indices valid)
         for (int i = (int)mergeTargets.size() - 1; i >= 1; --i) {
           int idx = mergeTargets[i];
-          // Merge all lines of this secondary web into base
-          for (int l : varWebs[idx].lines)
-            varWebs[base].lines.insert(l);
-          if (varWebs[idx].defLine != -1 &&
-              (varWebs[base].defLine == -1 ||
-               varWebs[idx].defLine < varWebs[base].defLine))
-            varWebs[base].defLine = varWebs[idx].defLine;
-          if (varWebs[idx].useLine != -1 &&
-              (varWebs[base].useLine == -1 ||
-               varWebs[idx].useLine > varWebs[base].useLine))
-            varWebs[base].useLine = varWebs[idx].useLine;
+
+          varWebs[base].lines.insert(varWebs[idx].lines.begin(),
+                                     varWebs[idx].lines.end());
+          varWebs[base].defs.insert(varWebs[idx].defs.begin(),
+                                    varWebs[idx].defs.end());
+          varWebs[base].uses.insert(varWebs[idx].uses.begin(),
+                                    varWebs[idx].uses.end());
+
           varWebs.erase(varWebs.begin() + idx);
         }
 
@@ -323,19 +304,17 @@ void Parser::buildWebs(AllocationData &data) {
               // Check if web i and web j should be merged
               LiveRange rI;
               rI.lines = varWebs[i].lines;
-              rI.defLine = varWebs[i].defLine;
-              rI.useLine = varWebs[i].useLine;
+              rI.defs = varWebs[i].defs;
+              rI.uses = varWebs[i].uses;
+
               if (varWebs[j].shouldMerge(rI)) {
-                for (int l : varWebs[i].lines)
-                  varWebs[j].lines.insert(l);
-                if (varWebs[i].defLine != -1 &&
-                    (varWebs[j].defLine == -1 ||
-                     varWebs[i].defLine < varWebs[j].defLine))
-                  varWebs[j].defLine = varWebs[i].defLine;
-                if (varWebs[i].useLine != -1 &&
-                    (varWebs[j].useLine == -1 ||
-                     varWebs[i].useLine > varWebs[j].useLine))
-                  varWebs[j].useLine = varWebs[i].useLine;
+                varWebs[j].lines.insert(varWebs[i].lines.begin(),
+                                        varWebs[i].lines.end());
+                varWebs[j].defs.insert(varWebs[i].defs.begin(),
+                                       varWebs[i].defs.end());
+                varWebs[j].uses.insert(varWebs[i].uses.begin(),
+                                       varWebs[i].uses.end());
+
                 varWebs.erase(varWebs.begin() + i);
                 changed = true;
                 break;
