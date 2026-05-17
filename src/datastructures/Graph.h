@@ -47,6 +47,11 @@ public:
   bool removeEdge(T in);
   void removeOutgoingEdges();
 
+  // Added methods
+
+  bool isActive() const;
+  void setActive(bool active);
+
 protected:
   T info;                     // info node
   std::vector<Edge<T> *> adj; // outgoing edges
@@ -65,6 +70,10 @@ protected:
   int queueIndex = 0; // required by MutablePriorityQueue and UFDS
 
   void deleteEdge(Edge<T> *edge);
+
+  // Added
+
+  bool active = true;
 };
 
 /********************** Edge  ****************************/
@@ -263,6 +272,11 @@ template <class T> void Vertex<T>::deleteEdge(Edge<T> *edge) {
   }
   delete edge;
 }
+
+// Add methods
+
+template <class T> bool Vertex<T>::isActive() const { return this->active; }
+template <class T> void Vertex<T>::setActive(bool a) { this->active = a; }
 
 /********************** Edge  ****************************/
 

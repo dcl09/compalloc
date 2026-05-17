@@ -1,23 +1,23 @@
 /**
  * @file RegisterAllocator.h
  * @brief Declaração da classe @ref RegisterAllocator, que implementa os
- *        algoritmos de alocação de registos por coloração de grafos.
+ * algoritmos de alocação de registos por coloração de grafos.
  *
  * @details O RegisterAllocator recebe um @ref AllocationData já preenchido
  * pelo @ref Parser e executa o seguinte pipeline:
  *
  * 1. **Construção do grafo de interferências** (@ref buildInterferenceGraph)
- *    cria um nó por web e uma aresta entre cada par de webs que interferem.
+ * cria um nó por web e uma aresta entre cada par de webs que interferem.
  * 2. **Simplificação do grafo** (@ref simplifyGraph)
- *    remove iterativamente nós com grau < N para uma pilha, deixando apenas
- *    os nós "difíceis" (grau ≥ N) no grafo de trabalho.
+ * Oculta logicamente (soft delete) nós com grau dinâmico < N para uma pilha,
+ * deixando apenas os nós "difíceis" (grau ≥ N) ativos no grafo.
  * 3. **Coloração** (dentro de @ref runBasicAllocation)
- *    repõe os nós da pilha um a um, atribuindo a cada um a primeira cor não
- *    usada pelos seus vizinhos já coloridos.
+ * repõe os nós da pilha um a um (reativando-os), atribuindo a cada um a
+ * primeira cor não usada pelos seus vizinhos já coloridos.
  *
- * O grafo original (`originalGraph`) nunca é modificado; as operações de
- * simplificação são feitas sobre uma cópia (`workGraph`), o que permite
- * reiniciar o algoritmo sem reconstruir o grafo.
+ * A integridade da memória do grafo original (`originalGraph`) é mantida
+ * através de uma flag de estado `active` nos vértices, evitando cópias de
+ * memória dispendiosas.
  */
 
 #pragma once
@@ -28,7 +28,7 @@
 
 /**
  * @brief Implementa a alocação de registos por coloração do grafo de
- *        interferências.
+ * interferências.
  *
  * @details A classe encapsula o grafo de interferências e os algoritmos que
  * operam sobre ele. O ponto de entrada para o utilizador é @ref execute,
@@ -42,12 +42,21 @@ class RegisterAllocator {
 private:
   AllocationData
       &data; ///< Referência para os dados partilhados (webs, config).
-  Graph<int> originalGraph; ///< Grafo de interferências original; nunca
-                            ///< modificado após construção.
-  Graph<int> workGraph; ///< Cópia de trabalho usada durante a simplificação;
-                        ///< restaurada em cada execução.
-  std::stack<int> simplifyStack; ///< Pilha de IDs de webs removidas durante a
-                                 ///< simplificação, por ordem de remoção.
+  Graph<int> originalGraph; ///< Grafo de interferências principal manipulado
+                            ///< via estado lógico.
+  std::stack<int>
+      simplifyStack; ///< Pilha de IDs de webs removidas logicamente durante a
+                     ///< simplificação, por ordem de remoção.
+
+  /**
+   * @brief Calcula o grau dinâmico de um vértice.
+   * * @details Conta apenas as arestas cujo vértice de destino possui a flag
+   * `active == true`. Fundamental para a simplificação via estado lógico (soft
+   * delete).
+   * * @param v Ponteiro para o vértice a avaliar.
+   * @return Número de vizinhos ativos.
+   */
+  int getActiveDegree(Vertex<int> *v);
 
   /**
    * @brief Constrói o grafo de interferências a partir das webs em `data`.
@@ -56,7 +65,7 @@ private:
    * i < j. Para cada par, chama @ref Web::interferesWidth; se o resultado
    * for `true`, adiciona uma aresta bidirecional entre os vértices i e j.
    *
-   * O resultado é armazenado em `originalGraph` e copiado para `workGraph`.
+   * O resultado é armazenado em `originalGraph`.
    *
    * @par Complexity
    * O(W² · min(P_i, P_j)) onde W = número de webs e P_i = número de pontos
@@ -69,24 +78,22 @@ private:
   /**
    * @brief Fase de simplificação do algoritmo de coloração greedy.
    *
-   * @details Remove iterativamente de `workGraph` todos os nós com grau
-   * estritamente menor que N, empilhando os seus IDs em `simplifyStack`.
-   * Repete até não existir nenhum nó com grau < N ou até o grafo ficar vazio.
+   * @details Oculta logicamente de `originalGraph` todos os nós ativos com grau
+   * dinâmico estritamente menor que N (via `setActive(false)`), empilhando os
+   * seus IDs em `simplifyStack`. Repete até não existir nenhum nó ativo com
+   * grau < N ou até o grafo ficar sem nós ativos.
    *
-   * Se, após a remoção de todos os nós "fáceis", ainda restarem nós no
-   * `workGraph`, esses nós têm todos grau ≥ N e o grafo não é N-colorível
-   * sem spilling. O algoritmo básico retorna falso neste caso; algoritmos
-   * mais avançados podem selecionar nós para spilling/splitting aqui.
+   * Se, após a remoção de todos os nós "fáceis", ainda restarem nós ativos no
+   * `originalGraph`, esses nós têm todos grau ≥ N e o grafo não é N-colorível
+   * sem spilling/splitting. O algoritmo básico aborta neste caso.
    *
-   * A pilha é limpa no início de cada chamada, permitindo reutilizar o método
-   * em múltiplas tentativas com diferentes valores de N.
+   * A pilha é limpa no início de cada chamada.
    *
    * @param N Número de cores (registos) alvo.
    *
    * @par Complexity
    * O(W² · E/W) = O(W · E) no pior caso, onde W = número de nós e E = número
-   * de arestas, pois cada iteração percorre todos os nós restantes. Na
-   * prática, para grafos esparsos, converge muito mais rapidamente.
+   * de arestas. Na prática, para grafos esparsos, converge rapidamente.
    */
   void simplifyGraph(int N);
 
@@ -95,50 +102,51 @@ private:
    *
    * @details Implementa o algoritmo descrito no enunciado:
    *
-   * **Fase 1 Simplificação:** chama @ref simplifyGraph(N). Se o
-   * `workGraph` não ficar vazio, o grafo não é N-colorível e o método
-   * retorna `false` imediatamente (sem spilling nem splitting).
+   * **Fase 1 Simplificação:** Restaura o estado de todos os nós para `active =
+   * true` e chama @ref simplifyGraph(N). Se existirem nós ativos após a
+   * chamada, o grafo não é N-colorível e o método retorna `false`
+   * imediatamente.
    *
-   * **Fase 2 Coloração:** desempilha os nós um a um. Para cada nó,
-   * consulta os vizinhos *no grafo original* (para ter em conta todas as
-   * arestas, incluindo as dos nós ainda não desempilhados) e determina a
-   * primeira cor não usada por nenhum vizinho já colorido. Como o nó foi
-   * removido por ter grau < N, existe sempre pelo menos uma cor livre.
+   * **Fase 2 Coloração:** desempilha os nós um a um, reativando-os
+   * (`setActive(true)`). Para cada nó, consulta os vizinhos e determina a
+   * primeira cor não usada por nenhum vizinho ativo e já colorido.
    *
    * Após coloração bem-sucedida, atualiza `web.assignment` para "r{cor}".
    *
    * @return `true` se a coloração com N cores foi bem-sucedida;
-   *         `false` se o grafo não é N-colorível.
+   * `false` se o grafo não é N-colorível.
    *
    * @par Complexity
    * O(W · N + W · D) onde W = número de webs, N = número de registos e
-   * D = grau máximo do grafo. A fase de simplificação domina; a coloração
-   * é O(W · D) pois para cada nó percorre os seus vizinhos.
+   * D = grau máximo do grafo. A fase de simplificação domina.
    */
   bool runBasicAllocation();
 
   /**
-  * @brief Executa o algoritmo de coloração com web spilling (T2.2).
-  *
-  * @details Extensão do algoritmo basic para lidar com grafos que não são N-coloráveis através de uma estratégia de
-  * spilling iterativo. O método tenta simplificar o grafo de trabalho; caso este não fique vazio (o que indicaria a
-  * impossibilidade de coloração com N resgistos), seleciona a web de maior grau no subgrafo atual, marca-a para
-  * ser guardada na memória ("M") e remove o seu vértice do grafo original. Este processo repete-se até um máximo de
-  * K vezes ou até o grafo se tornar totalmente N-colorable. No final, invoca o algoritmo básico para colorir as webs
-  * restantes.
-  *
-  * @param K Número máximo de tentativas de spilling (remoções de webs para a memória) permitidas.
-  * @return `true` se a coloração foi bem-sucedida para as webs restantes após as remoções;
-  *         `false` caso contrário.
-  *
-  * @par Complexity
-  * O(K · W · E) no pior caso, onde K é o parâmetro de spilling, W é o número de webs (vértices)
-  * e E é o número de arestas (interferências). Em cada uma das K iterações, o algoritmo invoca @ref simplifyGraph
-  * (cujo custo é O(W · E)), percorre os vértices para encontrar o de maior grau (O(W)) e remove-o do grafo original
-  * (O(W + E)).
-  */
+   * @brief Executa o algoritmo de coloração com web spilling (T2.2).
+   *
+   * @details Extensão do algoritmo basic para lidar com grafos que não são
+   * N-coloráveis através de uma estratégia de spilling iterativo. O método
+   * tenta simplificar o grafo de trabalho; caso este não fique vazio (o que
+   * indicaria a impossibilidade de coloração com N resgistos), seleciona a web
+   * de maior grau no subgrafo atual, marca-a para ser guardada na memória ("M")
+   * e remove o seu vértice do grafo original. Este processo repete-se até um
+   * máximo de K vezes ou até o grafo se tornar totalmente N-colorable. No
+   * final, invoca o algoritmo básico para colorir as webs restantes.
+   *
+   * @param K Número máximo de tentativas de spilling (remoções de webs para a
+   * memória) permitidas.
+   * @return `true` se a coloração foi bem-sucedida para as webs restantes após
+   * as remoções; `false` caso contrário.
+   *
+   * @par Complexity
+   * O(K · W · E) no pior caso, onde K é o parâmetro de spilling, W é o número
+   * de webs (vértices) e E é o número de arestas (interferências). Em cada uma
+   * das K iterações, o algoritmo invoca @ref simplifyGraph (cujo custo é O(W ·
+   * E)), percorre os vértices para encontrar o de maior grau (O(W)) e remove-o
+   * do grafo original (O(W + E)).
+   */
   bool runSpillingAllocation(int K);
-
 
   /**
    * @brief Executa o algoritmo de coloração com divisão de webs (T2.3).
@@ -147,19 +155,15 @@ private:
    * que causa mais contenção no grafo, até um máximo de K vezes.
    *
    * **Fluxo do Algoritmo:**
-   * 1. Executa @ref simplifyGraph. Se falhar, procura no `workGraph` residual
-   * pela web com o maior grau.
+   * 1. Executa @ref simplifyGraph. Se falhar, procura nos nós ativos residuais
+   * pela web com o maior grau dinâmico.
    * 2. Se houver empate, escolhe a web que possui o maior intervalo morto
    * (gap sem definições ou usos) utilizando `longest_dead_interval`.
    * 3. Divide a web original no ponto do gap. Os blocos de memória (`lines`,
-   * `defs`, `uses`) à direita do corte são movidos para uma nova Web
-   * (utilizando `std::set::lower_bound` para eficiência O(log N)).
+   * `defs`, `uses`) à direita do corte são movidos para uma nova Web.
    * 4. Adiciona uma instrução de Spill (`-`) no fim da primeira metade e
    * de Reload (`+`) no início da segunda.
    * 5. Reconstrói o grafo de interferências global e reinicia a coloração.
-   *
-   * O ciclo é interrompido precocemente se a coloração for bem-sucedida ou
-   * se as webs irredutíveis não contiverem intervalos mortos para dividir.
    *
    * @param K Número máximo de tentativas permitidas.
    *
@@ -171,7 +175,6 @@ private:
    * interferências (O(W² · P)) e tenta simplificar o grafo (O(W · E)) em
    * cada uma das K iterações.
    */
-
   bool runSplittingAllocation(int K);
 
   /**
@@ -182,23 +185,26 @@ private:
   /**
    * @brief Backtracking (Força Bruta Otimizada) para grafos/resíduos <= 20 nós
    */
-  bool solveBacktracking(const std::vector<int>& nodes, int idx, int N, std::unordered_map<int, int>& colors);
+  bool solveBacktracking(const std::vector<int> &nodes, int idx, int N,
+                         std::unordered_map<int, int> &colors);
 
   /**
-   * @brief Função auxiliar para unificar a coloração após simplificação/backtracking
+   * @brief Função auxiliar para unificar a coloração após
+   * simplificação/backtracking
    */
-  bool assignColorsWithPrecolored(int N, const std::set<int>& spilledWebs, std::unordered_map<int, int> colorMap);
+  bool assignColorsWithPrecolored(int N, const std::set<int> &spilledWebs,
+                                  std::unordered_map<int, int> colorMap);
+
+  bool runBacktracking(int K);
 
 public:
   /**
    * @brief Constrói o alocador e inicializa o grafo de interferências.
    *
-   * @details Chama @ref buildInterferenceGraph imediatamente, pelo que
-   * `data` deve já ter as webs preenchidas pelo @ref Parser antes desta
-   * chamada.
+   * @details Chama @ref buildInterferenceGraph imediatamente.
    *
    * @param parsedData Dados de entrada já parseados; mantidos por referência
-   *                   durante toda a vida do objeto.
+   * durante toda a vida do objeto.
    *
    * @par Complexity
    * O(W² · P) custo de @ref buildInterferenceGraph.
@@ -209,14 +215,7 @@ public:
    * @brief Executa o algoritmo de alocação indicado em `data.config.algorithm`.
    *
    * @details Seleciona o algoritmo com base no campo `algorithm` da
-   * configuração:
-   * - **"basic"** chama @ref runBasicAllocation. Se falhar, marca todas
-   *   as webs com "M" e emite aviso para `stderr`.
-   *
-   * Outros algoritmos ("spilling", "splitting", "free") estão previstos mas
-   * ainda não implementados nesta versão.
-   *
-   * Os resultados são escritos em `data.webs[i].assignment` para cada web i.
+   * configuração. Se falhar, marca todas as webs com "M".
    *
    * @par Complexity
    * Depende do algoritmo selecionado. Para "basic": O(W² · P + W · D).

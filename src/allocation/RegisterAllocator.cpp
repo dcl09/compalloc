@@ -7,22 +7,26 @@ RegisterAllocator::RegisterAllocator(AllocationData &parsedData)
 }
 
 void RegisterAllocator::buildInterferenceGraph() {
-  Graph<int> g;
+  // Limpar vértices antigos para prevenir Memory Leak
+  for (Vertex<int> *v : originalGraph.getVertexSet()) {
+    delete v;
+  }
+  Graph<int> emptyGraph;
+  this->originalGraph = emptyGraph;
+
   // Cada nó do grafo é identificado pelo id da Web.
   for (auto w : data.webs) {
-    g.addVertex(w.id);
+    originalGraph.addVertex(w.id);
   }
-  // Iteramos por todos as webs e criamos arestas, se 2 webs estão ativas no
-  // mesmo momento
+  // Iteramos por todos as webs e criamos arestas
   for (int i = 0; i < data.webs.size(); i++) {
     for (int j = i + 1; j < data.webs.size(); j++) {
       if (data.webs[i].interferesWidth(data.webs[j])) {
-        g.addBidirectionalEdge(data.webs[i].id, data.webs[j].id, 1.0);
+        originalGraph.addBidirectionalEdge(data.webs[i].id, data.webs[j].id,
+                                           1.0);
       }
     }
   }
-  this->originalGraph = g;
-  this->workGraph = g;
 }
 
 void RegisterAllocator::execute() {
@@ -33,11 +37,11 @@ void RegisterAllocator::execute() {
   bool success = false;
   if (alg == "basic") {
     success = runBasicAllocation();
-  } /** } else if (alg == "spilling") {
-      success = runSpillingAllocation(k);
-    } else if (alg == "splitting") {
-      success = runSplittingAllocation(k);
-    }**/
+  } else if (alg == "spilling") {
+    success = runSpillingAllocation(k);
+  } else if (alg == "splitting") {
+    success = runSplittingAllocation(k);
+  }
 
   // Se falhou, atualiza todas as webs para "M"
   if (!success) {
@@ -47,8 +51,17 @@ void RegisterAllocator::execute() {
   }
 }
 
-void RegisterAllocator::simplifyGraph(int N) {
+int RegisterAllocator::getActiveDegree(Vertex<int> *v) {
+  int degree = 0;
+  for (Edge<int> *e : v->getAdj()) {
+    if (e->getDest()->isActive()) {
+      degree++;
+    }
+  }
+  return degree;
+}
 
+void RegisterAllocator::simplifyGraph(int N) {
   // Limpa a stack
   while (!this->simplifyStack.empty()) {
     this->simplifyStack.pop();
@@ -57,12 +70,14 @@ void RegisterAllocator::simplifyGraph(int N) {
   bool nodeRemoved = true;
   while (nodeRemoved) {
     nodeRemoved = false;
-    for (Vertex<int> *v : workGraph.getVertexSet()) {
-      if (v->getAdj().size() < N) {
+    for (Vertex<int> *v : originalGraph.getVertexSet()) {
+      if (v->isActive() && getActiveDegree(v) < N) {
         int id = v->getInfo();
         this->simplifyStack.push(id);
-        this->workGraph.removeVertex(id);
+
+        v->setActive(false);
         nodeRemoved = true;
+
         break;
       }
     }
@@ -70,15 +85,21 @@ void RegisterAllocator::simplifyGraph(int N) {
 }
 
 bool RegisterAllocator::runBasicAllocation() {
-  this->workGraph = this->originalGraph;
   int N = data.config.numRegisters;
+
+  for (auto v : originalGraph.getVertexSet()) {
+    v->setActive(true);
+  }
 
   simplifyGraph(N);
 
-  // Se sobraram nós no workGraph, todos têm Grau >= N. O Grafo não é
-  // N-colorável. O Algoritmo Básico (T2.1) aborta aqui porque não faz
-  // Spilling/Splitting.
-  if (this->workGraph.getNumVertex() > 0) {
+  int activeCount = 0;
+  for (auto v : originalGraph.getVertexSet()) {
+    if (v->isActive())
+      activeCount++;
+  }
+
+  if (activeCount > 0) {
     return false;
   }
 
@@ -89,14 +110,15 @@ bool RegisterAllocator::runBasicAllocation() {
     this->simplifyStack.pop();
 
     std::vector<bool> usedColors(N, false);
-
     Vertex<int> *originalNode = this->originalGraph.findVertex(currentId);
+
+    originalNode->setActive(true);
 
     for (Edge<int> *edge : originalNode->getAdj()) {
       int neighborId = edge->getDest()->getInfo();
 
-      // Se o vizinho já foi colorido, marca a cor dele como usada
-      if (colorMap.find(neighborId) != colorMap.end()) {
+      if (edge->getDest()->isActive() &&
+          colorMap.find(neighborId) != colorMap.end()) {
         int neighborColor = colorMap[neighborId];
         if (neighborColor < N) {
           usedColors[neighborColor] = true;
@@ -113,7 +135,8 @@ bool RegisterAllocator::runBasicAllocation() {
       }
     }
 
-    // Isto nunca deverá acontecer.
+    // Se não existir cor (não deverá ocorrer em grafos simplificados
+    // corretamente)
     if (assignedColor == -1) {
       return false;
     }
@@ -121,11 +144,11 @@ bool RegisterAllocator::runBasicAllocation() {
     colorMap[currentId] = assignedColor;
   }
 
+  // Atribuição de Registos
   for (Web &web : data.webs) {
     if (colorMap.find(web.id) != colorMap.end()) {
       web.assignment = "r" + std::to_string(colorMap[web.id]);
     } else {
-      // Se por anomalia não tiver cor, atira para memória
       web.assignment = "M";
     }
   }
@@ -135,68 +158,104 @@ bool RegisterAllocator::runBasicAllocation() {
 
 bool RegisterAllocator::runSpillingAllocation(int K) {
   int N = data.config.numRegisters;
+  std::set<int> spilledWebs;
 
   for (int spilled = 0; spilled < K; ++spilled) {
-    // Restaura workGraph a partir do originalGraph
-    this->workGraph = this->originalGraph;
+    for (auto v : originalGraph.getVertexSet()) {
+      bool isSpilled = (spilledWebs.find(v->getInfo()) != spilledWebs.end());
+      v->setActive(!isSpilled);
+    }
+
     simplifyGraph(N);
 
-    // Se o grafo ficou vazio, a coloração básica jé é possível
-    if (this->workGraph.getNumVertex() == 0) break;
+    int activeCount = 0;
+    for (auto v : originalGraph.getVertexSet()) {
+      if (v->isActive())
+        activeCount++;
+    }
 
-    // Escolher web de maior grau para dar spill para a memória, "M"
-    int best = -1, bestDegree = -1;
-    for (Vertex<int> *v : workGraph.getVertexSet()) {
-      int degree = (int)v->getAdj().size();
-      if (degree > bestDegree) {
-        bestDegree = degree;
-        best = v->getInfo();
+    if (activeCount == 0)
+      break;
+
+    int bestNode = -1, bestDegree = -1;
+    for (Vertex<int> *v : originalGraph.getVertexSet()) {
+      if (v->isActive()) {
+        int degree = getActiveDegree(v);
+        if (degree > bestDegree) {
+          bestDegree = degree;
+          bestNode = v->getInfo();
+        }
       }
     }
 
-    // Passa web para memória, "M", removendo-a do grafo original
-    data.webs[best].assignment = "M";
-    originalGraph.removeVertex(best);
+    if (bestNode != -1)
+      spilledWebs.insert(bestNode);
   }
 
-  return runBasicAllocation();
+  for (auto v : originalGraph.getVertexSet()) {
+    bool isSpilled = (spilledWebs.find(v->getInfo()) != spilledWebs.end());
+    v->setActive(!isSpilled);
+  }
+
+  simplifyGraph(N);
+
+  for (auto v : originalGraph.getVertexSet()) {
+    if (v->isActive())
+      return false;
+  }
+
+  std::unordered_map<int, int> emptyMap;
+  return assignColorsWithPrecolored(N, spilledWebs, emptyMap);
 }
 
 bool RegisterAllocator::runSplittingAllocation(int K) {
   int N = data.config.numRegisters;
 
   for (int splitAttempt = 0; splitAttempt < K; ++splitAttempt) {
-    this->workGraph = this->originalGraph;
+    // Reset estado
+    for (auto v : originalGraph.getVertexSet())
+      v->setActive(true);
+
     simplifyGraph(N);
 
-    // Se não existem vértices com grau > n - 1, então é possível colorir tudo
-    if (this->workGraph.getNumVertex() == 0) {
+    // Senão existem vértices ativos, então é possível colorir tudo
+    int activeCount = 0;
+    for (auto v : originalGraph.getVertexSet()) {
+      if (v->isActive())
+        activeCount++;
+    }
+
+    if (activeCount == 0) {
       return runBasicAllocation();
     }
 
-    int maxDegree = 0;
-    for (auto v : workGraph.getVertexSet()) {
-      if (v->getAdj().size() > maxDegree)
-        maxDegree = v->getAdj().size();
-    }
-
+    // Procura o nó problemático com o MAIOR GRAU DINÂMICO
+    int maxDegree = -1;
     int maxGlobalGap = 0;
     std::set<int>::const_iterator initMaxGap;
     int nWeb = -1;
 
-    for (auto v : workGraph.getVertexSet()) {
-      if (v->getAdj().size() == maxDegree) {
-        int maxGap = 0;
-        auto currentGap = data.webs[v->getInfo()].longest_dead_interval(maxGap);
-        if (maxGap > maxGlobalGap) {
-          maxGlobalGap = maxGap;
-          initMaxGap = currentGap;
-          nWeb = v->getInfo();
+    for (auto v : originalGraph.getVertexSet()) {
+      if (v->isActive()) {
+        int degree = getActiveDegree(v);
+
+        if (degree >= maxDegree) {
+          int maxGap = 0;
+          auto currentGap =
+              data.webs[v->getInfo()].longest_dead_interval(maxGap);
+
+          if (degree > maxDegree ||
+              (degree == maxDegree && maxGap > maxGlobalGap)) {
+            maxDegree = degree;
+            maxGlobalGap = maxGap;
+            initMaxGap = currentGap;
+            nWeb = v->getInfo();
+          }
         }
       }
     }
 
-    // Esta condição nunca se irá verificar, pois workGraph não está vazio
+    // Se nenhum nó tem um gap válido, o splitting falha
     if (nWeb == -1 || maxGlobalGap == 0) {
       break;
     }
@@ -232,12 +291,25 @@ bool RegisterAllocator::runSplittingAllocation(int K) {
   }
 
   // Tentar colorir após todos os splits
-  this->workGraph = this->originalGraph;
+  for (auto v : originalGraph.getVertexSet())
+    v->setActive(true);
   simplifyGraph(N);
-  if (this->workGraph.getNumVertex() == 0) {
+
+  int activeCount = 0;
+  for (auto v : originalGraph.getVertexSet()) {
+    if (v->isActive())
+      activeCount++;
+  }
+
+  if (activeCount == 0) {
     return runBasicAllocation();
   }
 
+  return false;
+}
+
+bool RegisterAllocator::runBacktracking(int K) {
+  // A implementar no futuro
   return false;
 }
 
@@ -246,75 +318,76 @@ bool RegisterAllocator::runHybridAllocation(int N) {
   std::set<int> spilledWebs;
 
   while (true) {
-    this->workGraph = this->originalGraph;
-
-    // Remover do grafo de trabalho os nós que já sofreram Spill direto
-    for (int sp : spilledWebs) {
-      this->workGraph.removeVertex(sp);
+    // 1. Reset do estado original: Reativar tudo, exceto o que já levou Spill
+    // permanente
+    for (auto v : originalGraph.getVertexSet()) {
+      bool isSpilled = (spilledWebs.find(v->getInfo()) != spilledWebs.end());
+      v->setActive(!isSpilled);
     }
 
-    // 1. Simplificação Padrão (Grau < N)
+    // 2. Simplificação Padrão (Oculta logicamente nós de grau < N)
     simplifyGraph(N);
 
-    // Se o grafo esvaziou, colorir tudo de forma Greedy (Sucesso Imediato)
-    if (this->workGraph.getNumVertex() == 0) {
+    // Contar nós que continuam ativos (os nós difíceis)
+    int remainingNodes = 0;
+    for (auto v : originalGraph.getVertexSet()) {
+      if (v->isActive())
+        remainingNodes++;
+    }
+
+    // Se não há nós difíceis, podemos colorir de forma Greedy
+    if (remainingNodes == 0) {
       std::unordered_map<int, int> emptyMap;
       return assignColorsWithPrecolored(N, spilledWebs, emptyMap);
     }
 
-    // 2. Bifurcação de Densidade
-    int remainingNodes = this->workGraph.getNumVertex();
-
+    // 3. Bifurcação de Densidade
     if (remainingNodes <= 20) {
-      // Acionar Backtracking (Força Bruta Otimizada)
       std::vector<int> hardNodes;
-      for (auto v : this->workGraph.getVertexSet()) {
-        hardNodes.push_back(v->getInfo());
+      for (auto v : originalGraph.getVertexSet()) {
+        if (v->isActive())
+          hardNodes.push_back(v->getInfo());
       }
 
       std::unordered_map<int, int> hardColors;
       if (solveBacktracking(hardNodes, 0, N, hardColors)) {
-        // Backtracking encontrou a coloração perfeita!
         return assignColorsWithPrecolored(N, spilledWebs, hardColors);
       }
-      
-      // Se Backtracking falhou, o limite matemático foi atingido.
-      // Deixamos o código cair propositadamente para a Heurística de Spill/Split.
     }
 
-    // 3. Mecânica da Heurística (Redução de Pressão)
+    // 4. Mecânica da Heurística (Redução de Pressão)
     int bestNode = -1;
     double minSpillCost = INF;
 
-    // Calcular Spill Cost = (Definições + Usos) / Grau
-    for (auto v : this->workGraph.getVertexSet()) {
+    for (auto v : originalGraph.getVertexSet()) {
+      if (!v->isActive())
+        continue; // Apenas avaliar nós que estão a causar bloqueio
+
       int id = v->getInfo();
-      Web& w = data.webs[id];
-      int degree = v->getAdj().size();
-      if (degree == 0) degree = 1; // Proteção contra divisão por 0
+      Web &w = data.webs[id];
+      int degree = getActiveDegree(v); // O grau dinâmico é crucial aqui
+      if (degree == 0)
+        degree = 1;
 
       double cost = (double)(w.defs.size() + w.uses.size()) / degree;
-      
+
       if (cost < minSpillCost) {
         minSpillCost = cost;
         bestNode = id;
       }
     }
 
-    // 4. Avaliar viabilidade de Split
+    // 5. Avaliar viabilidade de Split
     int maxGap = 0;
     auto gapIt = data.webs[bestNode].longest_dead_interval(maxGap);
 
-    // Existe um "dead interval" claro (> 1 de distância) e ainda não foi cortado?
     if (maxGap > 1 && alreadySplit.find(bestNode) == alreadySplit.end()) {
-      
-      // SIM: Fazer Split 1 vez
       alreadySplit.insert(bestNode);
 
       int pointL = *gapIt;
       int pointR = *std::next(gapIt);
 
-      Web& w = data.webs[bestNode];
+      Web &w = data.webs[bestNode];
       LiveRange emptyLr;
       Web novaWeb(data.webs.size(), w.varName, emptyLr);
 
@@ -336,25 +409,28 @@ bool RegisterAllocator::runHybridAllocation(int N) {
       data.webs.push_back(novaWeb);
       alreadySplit.insert(novaWeb.id);
 
-      // Reconstruir grafo com a nova web fragmentada e recomeçar o loop
-      buildInterferenceGraph(); 
+      // Reconstruir grafo e recomeçar
+      buildInterferenceGraph();
     } else {
-      // NÃO (ou já foi split): Spill cirúrgico imediato
+      // Spill cirúrgico imediato (na próxima iteração o nó já não será ativado)
       spilledWebs.insert(bestNode);
     }
   }
 }
 
-bool RegisterAllocator::solveBacktracking(const std::vector<int>& nodes, int idx, int N, std::unordered_map<int, int>& colors) {
-  if (idx == nodes.size()) return true;
+bool RegisterAllocator::solveBacktracking(
+    const std::vector<int> &nodes, int idx, int N,
+    std::unordered_map<int, int> &colors) {
+  if (idx == nodes.size())
+    return true;
 
   int nodeId = nodes[idx];
-  Vertex<int>* v = originalGraph.findVertex(nodeId);
+  Vertex<int> *v = originalGraph.findVertex(nodeId);
 
   // Tentar cada cor possível
   for (int c = 0; c < N; c++) {
     bool canColor = true;
-    for (Edge<int>* edge : v->getAdj()) {
+    for (Edge<int> *edge : v->getAdj()) {
       int neighbor = edge->getDest()->getInfo();
       if (colors.find(neighbor) != colors.end() && colors[neighbor] == c) {
         canColor = false;
@@ -373,17 +449,19 @@ bool RegisterAllocator::solveBacktracking(const std::vector<int>& nodes, int idx
   return false;
 }
 
-bool RegisterAllocator::assignColorsWithPrecolored(int N, const std::set<int>& spilledWebs, std::unordered_map<int, int> colorMap) {
-  
+bool RegisterAllocator::assignColorsWithPrecolored(
+    int N, const std::set<int> &spilledWebs,
+    std::unordered_map<int, int> colorMap) {
+
   // Limpar a pilha de simplificação e atribuir cores
   while (!this->simplifyStack.empty()) {
     int currentId = this->simplifyStack.top();
     this->simplifyStack.pop();
 
     std::vector<bool> usedColors(N, false);
-    Vertex<int>* originalNode = this->originalGraph.findVertex(currentId);
+    Vertex<int> *originalNode = this->originalGraph.findVertex(currentId);
 
-    for (Edge<int>* edge : originalNode->getAdj()) {
+    for (Edge<int> *edge : originalNode->getAdj()) {
       int neighborId = edge->getDest()->getInfo();
       if (colorMap.find(neighborId) != colorMap.end()) {
         usedColors[colorMap[neighborId]] = true;
@@ -398,12 +476,13 @@ bool RegisterAllocator::assignColorsWithPrecolored(int N, const std::set<int>& s
       }
     }
 
-    if (assignedColor == -1) return false; // Falha de segurança, teoric. impossível aqui
+    if (assignedColor == -1)
+      return false; // Falha de segurança, teoric. impossível aqui
     colorMap[currentId] = assignedColor;
   }
 
   // Escrever atribuição final nas webs globais
-  for (Web& web : data.webs) {
+  for (Web &web : data.webs) {
     if (spilledWebs.count(web.id)) {
       web.assignment = "M";
     } else if (colorMap.find(web.id) != colorMap.end()) {
