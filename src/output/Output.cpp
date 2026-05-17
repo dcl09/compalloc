@@ -4,8 +4,7 @@
 #include <ostream>
 #include <vector>
 
-void writeOut(AllocationData &data) {
-
+void Output::writeOutput(AllocationData &data) {
   std::ofstream fout(data.config.outputFile);
   if (!fout.is_open())
     return;
@@ -34,8 +33,11 @@ void writeOut(AllocationData &data) {
       anyRegUsed = true;
   }
 
+  // TODO: check registers used calculation
   fout << "registers: " << (anyRegUsed ? data.config.numRegisters : 0) << "\n";
   for (const auto &w : data.webs) {
     fout << w.assignment << ": web" << w.id << "\n";
   }
+
+  fout.close();
 }

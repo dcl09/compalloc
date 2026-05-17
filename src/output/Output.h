@@ -5,4 +5,9 @@
 #include <set>
 #include <string>
 
-void writeOutput(AllocationData &data);
+
+
+class Output {
+public:
+    static void writeOutput(AllocationData &data);
+};
