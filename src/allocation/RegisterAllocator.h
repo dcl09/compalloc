@@ -116,6 +116,8 @@ private:
    */
   bool runBasicAllocation();
 
+  bool runSplittingAllocation(int K);
+
 public:
   /**
    * @brief Constrói o alocador e inicializa o grafo de interferências.

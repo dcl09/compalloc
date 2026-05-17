@@ -192,4 +192,27 @@ public:
 
     return false;
   }
+
+  std::set<int>::const_iterator longest_dead_interval(int &maxInterval) const {
+    maxInterval = 0;
+
+    if (lines.size() < 2) {
+      return lines.end();
+    }
+
+    auto bestIt = lines.end();
+    auto it = lines.begin();
+    auto nextIt = std::next(it);
+
+    while (nextIt != lines.end()) {
+      int curInterval = *nextIt - *it;
+      if (curInterval > maxInterval) {
+        maxInterval = curInterval;
+        bestIt = it;
+      }
+      ++it;
+      ++nextIt;
+    }
+    return bestIt;
+  }
 };

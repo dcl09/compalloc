@@ -133,3 +133,82 @@ bool RegisterAllocator::runBasicAllocation() {
 
   return true;
 }
+
+bool RegisterAllocator::runSplittingAllocation(int K) {
+  int N = data.config.numRegisters;
+
+  for (int splitAttempt = 0; splitAttempt < K; ++splitAttempt) {
+    this->workGraph = this->originalGraph;
+    simplifyGraph(N);
+
+    // Senão existem vértices com grau > n - 1, então é possível colorir tudo
+    if (this->workGraph.getNumVertex() == 0) {
+      return runBasicAllocation();
+    }
+
+    int maxDegree = 0;
+    for (auto v : workGraph.getVertexSet()) {
+      if (v->getAdj().size() > maxDegree)
+        maxDegree = v->getAdj().size();
+    }
+
+    int maxGlobalGap = 0;
+    std::set<int>::const_iterator initMaxGap;
+    int nWeb = -1;
+
+    for (auto v : workGraph.getVertexSet()) {
+      if (v->getAdj().size() == maxDegree) {
+        int maxGap = 0;
+        auto currentGap = data.webs[v->getInfo()].longest_dead_interval(maxGap);
+        if (maxGap > maxGlobalGap) {
+          maxGlobalGap = maxGap;
+          initMaxGap = currentGap;
+          nWeb = v->getInfo();
+        }
+      }
+    }
+
+    // Esta condição nunca se irá verificar, pois workGraph não está vazio
+    if (nWeb == -1 || maxGlobalGap == 0) {
+      break;
+    }
+
+    Web &w = data.webs[nWeb];
+
+    // Definir pontos da divisão da Web
+    int pointL = *initMaxGap;
+    int pointR = *std::next(initMaxGap);
+
+    LiveRange emptyLr;
+    Web novaWeb(data.webs.size(), w.varName, emptyLr);
+
+    auto itLines = w.lines.lower_bound(pointR);
+    novaWeb.lines.insert(itLines, w.lines.end());
+    w.lines.erase(itLines, w.lines.end());
+
+    auto itDefs = w.defs.lower_bound(pointR);
+    novaWeb.defs.insert(itDefs, w.defs.end());
+    w.defs.erase(itDefs, w.defs.end());
+
+    auto itUses = w.uses.lower_bound(pointR);
+    novaWeb.uses.insert(itUses, w.uses.end());
+    w.uses.erase(itUses, w.uses.end());
+
+    // Sinalizar início e fim das webs
+    w.uses.insert(pointL);
+    novaWeb.defs.insert(pointR);
+
+    // Inserir a nova Web e reconstruir grafo de interferência
+    data.webs.push_back(novaWeb);
+    buildInterferenceGraph();
+  }
+
+  // Tentar colorir após todos os splits
+  this->workGraph = this->originalGraph;
+  simplifyGraph(N);
+  if (this->workGraph.getNumVertex() == 0) {
+    return runBasicAllocation();
+  }
+
+  return false;
+}
