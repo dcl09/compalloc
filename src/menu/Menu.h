@@ -1,3 +1,4 @@
+// menu/Menu.h
 /**
  * @file Menu.h
  * @brief Declaração da classe @ref Menu, que implementa a interface interativa
@@ -12,6 +13,7 @@
  * - Visualizar o grafo de interferências (@ref doShowInterference).
  * - Visualizar a configuração atual (@ref doShowConfig).
  * - Executar o alocador de registos (@ref doRunAllocator).
+ * - Visualizar os resultados da última alocação (@ref displayResults).
  *
  * O Menu mantém uma referência para @ref AllocationData, que é partilhada
  * com o @ref RegisterAllocator e o @ref Parser. Todas as operações de escrita
@@ -66,6 +68,11 @@ private:
 
   AllocationData &data; ///< Referência para os dados partilhados entre todos os
                         ///< subsistemas.
+
+  bool allocationDone = false; ///< True depois de @ref doRunAllocator completar pelo
+                               ///< menos uma chamada execute() com sucesso.
+                               ///< Guarda @ref displayResults de mostrar
+                               ///< valores de atribuição não inicializados.
 
   // Funções de desenho da caixa
 
@@ -136,6 +143,9 @@ private:
    * um resumo do resultado (número de variáveis, webs e registos). Em caso
    * de erro, apresenta a mensagem de exceção sem terminar o programa.
    *
+   * Também reinicia @ref allocationDone para false, pois carregar novos ficheiros
+   * invalida os resultados da alocação anterior.
+   *
    * @par Complexity
    * O(L·P·log P + V·R²·P), dominado por @ref Parser::parse.
    */
@@ -191,9 +201,9 @@ private:
    * @brief [Opção 5] Executa o alocador de registos e apresenta o resultado.
    *
    * @details Constrói um @ref RegisterAllocator com os dados atuais e chama
-   * @ref RegisterAllocator::execute. O resultado (atribuição de webs a
-   * registos ou memória) fica escrito em `data.webs[i].assignment` e pode
-   * ser visualizado novamente com @ref doShowWebs.
+   * @ref RegisterAllocator::execute. Define @ref allocationDone como true e
+   * imediatamente chama @ref displayResults para o user ver o output sem
+   * navegar para a opção 6.
    *
    * Requer que os dados estejam carregados.
    *
@@ -202,4 +212,22 @@ private:
    * algoritmo básico.
    */
   void doRunAllocator();
+
+  /**
+   * @brief [Opção 6] Apresenta os resultados da última alocação de registos.
+   *
+   * @details Mostra uma tabela com cada web, o nome da variável de origem e
+   * o registo físico atribuído (ex: "r0") ou "M" se enviada para memória.
+   * No final apresenta um resumo: quantas webs ficaram em registo, quantas
+   * em memória, e que registos físicos foram efetivamente utilizados.
+   *
+   * Requer que os dados estejam carregados (@ref AllocationData::isLoaded)
+   * e que o alocador tenha sido executado pelo menos uma vez
+   * (@ref allocationDone). Caso contrário emite mensagem de erro.
+   *
+   * @par Complexity
+   * O(W · N), onde W = número de webs e N = número de registos (para
+   * construção do conjunto de registos usados).
+   */
+  void displayResults();
 };

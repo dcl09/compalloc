@@ -1,7 +1,9 @@
+// menu/Menu.cpp
 #include "Menu.h"
 #include "../allocation/RegisterAllocator.h"
 #include <iomanip>
 #include <iostream>
+#include <set>
 #include <sstream>
 
 Menu::Menu(AllocationData &data) : data(data) {}
@@ -122,6 +124,7 @@ void Menu::run() {
     boxRow("[3]  View interference graph");
     boxRow("[4]  View configuration");
     boxRow("[5]  Run register allocator");
+    boxRow("[6]  View allocation results"); 
     boxRow("[0]  Exit");
     boxBlank();
     boxBot();
@@ -143,10 +146,13 @@ void Menu::run() {
     case 5:
       doRunAllocator();
       break;
+    case 6:         
+      displayResults();
+      break;
     case 0:
       break;
     default:
-      std::cerr << "\n  [Error] Invalid option. Enter 0-5.\n";
+      std::cerr << "\n  [Error] Invalid option. Enter 0-6.\n";
       pause();
       break;
     }
@@ -182,6 +188,9 @@ void Menu::doLoad() {
 
   try {
     Parser::parse(rangesPath, configPath, data);
+
+    // se carregarmos novos ficheiros os resultados da alocação anterior já não são válidos
+    allocationDone = false;
 
     std::cout << "\n  [OK] Files loaded successfully!\n"
               << "       Variables : " << data.rawRanges.size() << "\n"
@@ -250,7 +259,7 @@ void Menu::doShowWebs() {
   pause();
 }
 
-//  Handler: Show interference graph (placeholder)
+//  Handler: Show interference graph
 
 void Menu::doShowInterference() {
   if (!data.isLoaded()) {
@@ -260,10 +269,6 @@ void Menu::doShowInterference() {
   }
 
   std::cout << "\n   Interference Graph " << std::string(36, '-') << "\n\n";
-
-  // TODO: Build and display the interference graph once InterferenceGraph is
-  // implemented. For now, show which pairs of webs interfere based on the
-  // Web::interferesWidth method.
 
   const auto &webs = data.webs;
   int edgeCount = 0;
@@ -335,7 +340,7 @@ void Menu::doShowConfig() {
   pause();
 }
 
-//  Handler: Run allocator (placeholder)
+// correr alocador
 
 void Menu::doRunAllocator() {
   if (!data.isLoaded()) {
@@ -354,6 +359,80 @@ void Menu::doRunAllocator() {
 
   RegisterAllocator allocator(data);
   allocator.execute();
+
+  // marcar alocação como concluída
+  allocationDone = true;
+
+  // mostrar resultados imediatamente em vez de navegar manualmente até à opção
+  displayResults();
+}
+
+// mostrar resultados da alocação
+
+void Menu::displayResults() {
+  if (!data.isLoaded()) {
+    std::cerr << "\n  [Error] No files loaded. Use option [1] first.\n";
+    pause();
+    return;
+  }
+
+  // a alaocação tem de ser executada pelo menos uma vez
+  if (!allocationDone) {
+    std::cerr << "\n  [Error] Allocator not yet run. Use option [5] first.\n";
+    pause();
+    return;
+  }
+
+  std::cout << "\n   Allocation Results " << std::string(37, '-') << "\n\n";
+
+  std::cout << "  " << std::left << std::setw(8) << "Web" << std::setw(12)
+            << "Variable" << std::setw(10) << "Register" << "\n";
+  std::cout << "  " << std::string(56, '-') << "\n";
+
+  // assignment de cada web
+  int inReg = 0;
+  int inMem = 0;
+  std::set<std::string> usedRegs;
+
+  for (const Web &w : data.webs) {
+    std::string label = "web" + std::to_string(w.id);
+    std::cout << "  " << std::left << std::setw(8) << label << std::setw(12)
+              << w.varName << std::setw(10) << w.assignment << "\n";
+
+    if (w.assignment == "M") {
+      ++inMem;
+    } else {
+      ++inReg;
+      usedRegs.insert(w.assignment);
+    }
+  }
+
+  // bloco de resumo dos resultados
+  std::cout << "\n  " << std::string(56, '-') << "\n";
+  std::cout << "  Webs in registers : " << inReg << "\n";
+  std::cout << "  Webs spilled (M)  : " << inMem << "\n";
+
+  // lista de registos usados
+  if (!usedRegs.empty()) {
+    std::cout << "  Physical registers: ";
+    bool first = true;
+    for (const std::string &r : usedRegs) {
+      if (!first)
+        std::cout << ", ";
+      std::cout << r;
+      first = false;
+    }
+    std::cout << "\n";
+  }
+
+  if (inMem == 0) {
+    std::cout << "\n  [OK] All webs allocated to registers.\n";
+  } else if (inReg == 0) {
+    std::cout << "\n  [FAIL] No webs could be allocated. All spilled to memory.\n";
+  } else {
+    std::cout << "\n  [PARTIAL] " << inMem
+              << " web(s) could not be allocated to registers.\n";
+  }
 
   pause();
 }
