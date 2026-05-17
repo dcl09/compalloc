@@ -116,6 +116,38 @@ private:
    */
   bool runBasicAllocation();
 
+  /**
+   * @brief Executa o algoritmo de coloração com divisão de webs (T2.3).
+   *
+   * @details Tenta colorir o grafo e, caso falhe, divide iterativamente a web
+   * que causa mais contenção no grafo, até um máximo de K vezes.
+   *
+   * **Fluxo do Algoritmo:**
+   * 1. Executa @ref simplifyGraph. Se falhar, procura no `workGraph` residual
+   * pela web com o maior grau.
+   * 2. Se houver empate, escolhe a web que possui o maior intervalo morto
+   * (gap sem definições ou usos) utilizando `longest_dead_interval`.
+   * 3. Divide a web original no ponto do gap. Os blocos de memória (`lines`,
+   * `defs`, `uses`) à direita do corte são movidos para uma nova Web
+   * (utilizando `std::set::lower_bound` para eficiência O(log N)).
+   * 4. Adiciona uma instrução de Spill (`-`) no fim da primeira metade e
+   * de Reload (`+`) no início da segunda.
+   * 5. Reconstrói o grafo de interferências global e reinicia a coloração.
+   *
+   * O ciclo é interrompido precocemente se a coloração for bem-sucedida ou
+   * se as webs irredutíveis não contiverem intervalos mortos para dividir.
+   *
+   * @param K Número máximo de tentativas permitidas.
+   *
+   * @return `true` se a coloração foi bem-sucedida (com ou sem divisões);
+   * `false` se o grafo não for N-colorível após K splits.
+   *
+   * @par Complexity
+   * O(K · (W² · P + W · E)). No pior caso, o algoritmo reconstrói o grafo de
+   * interferências (O(W² · P)) e tenta simplificar o grafo (O(W · E)) em
+   * cada uma das K iterações.
+   */
+
   bool runSplittingAllocation(int K);
 
 public:

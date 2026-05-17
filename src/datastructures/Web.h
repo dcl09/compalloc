@@ -193,6 +193,32 @@ public:
     return false;
   }
 
+  /**
+   * @brief Encontra o maior intervalo sem atividade dentro da Web.
+   *
+   * @details Percorre o conjunto de pontos de programa (`lines`) da Web e
+   * calcula a distância (gap) entre cada par de pontos consecutivos.
+   * Este método é fundamental para **Web Splitting**, pois identifica
+   * a zona onde a variável passa mais tempo sem ser lida
+   * ou escrita, sendo o local ideal para dividir a Web e fazer *spill*
+   * temporário.
+   *
+   * @param[out] maxInterval Referência onde será armazenado o tamanho do
+   * maior intervalo encontrado (diferença matemática
+   * entre os dois pontos). Será `0` se não houver
+   * intervalos válidos.
+   *
+   * @return Um iterador constante (`std::set<int>::const_iterator`) a apontar
+   * para o ponto de programa à *esquerda* do maior corte (o início
+   * do intervalo morto). Se a Web tiver menos de 2 pontos de programa,
+   * retorna `lines.end()`.
+   *
+   * @par Complexity
+   * O(P), onde P é o número de pontos de programa na Web (`lines.size()`).
+   * A função realiza apenas uma travessia linear sobre os elementos do
+   * `std::set`.
+   */
+
   std::set<int>::const_iterator longest_dead_interval(int &maxInterval) const {
     maxInterval = 0;
 
