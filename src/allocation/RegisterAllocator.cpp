@@ -33,17 +33,16 @@ void RegisterAllocator::execute() {
   bool success = false;
   if (alg == "basic") {
     success = runBasicAllocation();
-    /** } else if (alg == "spilling") {
+  } /** } else if (alg == "spilling") {
       success = runSpillingAllocation(k);
     } else if (alg == "splitting") {
       success = runSplittingAllocation(k);
     }**/
 
-    // Se falhou, atualiza todas as webs para "M"
-    if (!success) {
-      for (auto &web : data.webs) {
-        web.assignment = "M";
-      }
+  // Se falhou, atualiza todas as webs para "M"
+  if (!success) {
+    for (auto &web : data.webs) {
+      web.assignment = "M";
     }
   }
 }
@@ -134,6 +133,35 @@ bool RegisterAllocator::runBasicAllocation() {
   return true;
 }
 
+bool RegisterAllocator::runSpillingAllocation(int K) {
+  int N = data.config.numRegisters;
+
+  for (int spilled = 0; spilled < K; ++spilled) {
+    // Restaura workGraph a partir do originalGraph
+    this->workGraph = this->originalGraph;
+    simplifyGraph(N);
+
+    // Se o grafo ficou vazio, a coloração básica jé é possível
+    if (this->workGraph.getNumVertex() == 0) break;
+
+    // Escolher web de maior grau para dar spill para a memória, "M"
+    int best = -1, bestDegree = -1;
+    for (Vertex<int> *v : workGraph.getVertexSet()) {
+      int degree = (int)v->getAdj().size();
+      if (degree > bestDegree) {
+        bestDegree = degree;
+        best = v->getInfo();
+      }
+    }
+
+    // Passa web para memória, "M", removendo-a do grafo original
+    data.webs[best].assignment = "M";
+    originalGraph.removeVertex(best);
+  }
+
+  return runBasicAllocation();
+}
+
 bool RegisterAllocator::runSplittingAllocation(int K) {
   int N = data.config.numRegisters;
 
@@ -141,7 +169,7 @@ bool RegisterAllocator::runSplittingAllocation(int K) {
     this->workGraph = this->originalGraph;
     simplifyGraph(N);
 
-    // Senão existem vértices com grau > n - 1, então é possível colorir tudo
+    // Se não existem vértices com grau > n - 1, então é possível colorir tudo
     if (this->workGraph.getNumVertex() == 0) {
       return runBasicAllocation();
     }

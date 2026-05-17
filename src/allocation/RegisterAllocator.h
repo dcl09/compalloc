@@ -117,6 +117,29 @@ private:
   bool runBasicAllocation();
 
   /**
+  * @brief Executa o algoritmo de coloração com web spilling (T2.2).
+  *
+  * @details Extensão do algoritmo basic para lidar com grafos que não são N-coloráveis através de uma estratégia de
+  * spilling iterativo. O método tenta simplificar o grafo de trabalho; caso este não fique vazio (o que indicaria a
+  * impossibilidade de coloração com N resgistos), seleciona a web de maior grau no subgrafo atual, marca-a para
+  * ser guardada na memória ("M") e remove o seu vértice do grafo original. Este processo repete-se até um máximo de
+  * K vezes ou até o grafo se tornar totalmente N-colorable. No final, invoca o algoritmo básico para colorir as webs
+  * restantes.
+  *
+  * @param K Número máximo de tentativas de spilling (remoções de webs para a memória) permitidas.
+  * @return `true` se a coloração foi bem-sucedida para as webs restantes após as remoções;
+  *         `false` caso contrário.
+  *
+  * @par Complexity
+  * O(K · W · E) no pior caso, onde K é o parâmetro de spilling, W é o número de webs (vértices)
+  * e E é o número de arestas (interferências). Em cada uma das K iterações, o algoritmo invoca @ref simplifyGraph
+  * (cujo custo é O(W · E)), percorre os vértices para encontrar o de maior grau (O(W)) e remove-o do grafo original
+  * (O(W + E)).
+  */
+  bool runSpillingAllocation(int K);
+
+
+  /**
    * @brief Executa o algoritmo de coloração com divisão de webs (T2.3).
    *
    * @details Tenta colorir o grafo e, caso falhe, divide iterativamente a web
